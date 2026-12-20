@@ -3,24 +3,81 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Minimal App</title>
+  <title>XENO - exact-first inference systems</title>
   <style>
-    body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f0f0f0; }
-    h1 { color: #333; }
-    button { padding: 10px 20px; font-size: 16px; margin: 10px; cursor: pointer; }
+    :root { color-scheme: dark; }
+    body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0;
+           background: #0b0e11; color: #d7dde3; line-height: 1.55; }
+    main { max-width: 52rem; margin: 0 auto; padding: 4rem 1.25rem 5rem; }
+    h1 { font-size: 2rem; margin: 0 0 .25rem; color: #7fd7a8; letter-spacing: .04em; }
+    .sub { color: #8a97a3; margin: 0 0 3rem; }
+    h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .18em; color: #8a97a3;
+         margin: 0 0 1rem; font-weight: 600; }
+    .card { border: 1px solid #1d242b; border-radius: 6px; padding: 1.25rem 1.5rem;
+            margin: 0 0 1rem; background: #0f1418; }
+    .card h3 { margin: 0 0 .5rem; font-size: 1rem; color: #e8eef4; }
+    .card p { margin: 0 0 .6rem; }
+    .num { color: #7fd7a8; }
+    .run { color: #5c6a78; font-size: .85em; }
+    a { color: #6cb2ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ul { margin: .5rem 0 0; padding-left: 1.1rem; }
+    li { margin: .15rem 0; }
+    footer { margin-top: 3.5rem; color: #5c6a78; font-size: .85rem; }
   </style>
 </head>
 <body>
-  <h1>Hello from Minimal App!</h1>
-  <p>Created and deployed with smallest TTM.</p>
-  <button onclick="document.getElementById('count').textContent = parseInt(document.getElementById('count').textContent) + 1">Click me: <span id="count">0</span></button>
-  <p>Current time: <span id="time"></span></p>
-  <script>
-    function updateTime() {
-      document.getElementById('time').textContent = new Date().toLocaleString();
-    }
-    updateTime();
-    setInterval(updateTime, 1000);
-  </script>
+<main>
+  <h1>XENO</h1>
+  <p class="sub">Exact-first inference systems: measured, documented, reproducible in CI.</p>
+
+  <h2>What is proven</h2>
+
+  <div class="card">
+    <h3>XVM - serve a model from a virtual file, with a bounded mapping</h3>
+    <p>The VFS (<code>LD_PRELOAD</code>) serves <code>model.gguf</code> from <code>model.gguf.xeno</code> only,
+       decoding on demand inside a fixed window.</p>
+    <ul>
+      <li><code>llama.cpp</code> runs under XVM with <span class="num">exact perplexity</span>
+          (5273.5090 == plain; B243 5246.3676 == non-XVM)</li>
+      <li>model mapping <span class="num">29,536 kB file-backed</span> of a 1,376,288 kB peak
+          (<code>smaps</code>, run <span class="run">50578067834</span>)</li>
+      <li>pure-mmap load <span class="num">34 MiB</span> vs 808 MiB eager at an 8 MiB window,
+          <code>sha256</code> identical</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>SPEAR KV - eviction that keeps what attention will read</h3>
+    <p>Fixed-capacity KV cache in C, scored by <code>4.5*S + A + R</code> on real Qwen2.5-0.5B KV.</p>
+    <ul>
+      <li>output cosine at 8x eviction: <span class="num">0.90</span> (hybrid) vs
+          <span class="num">0.77</span> for H2O and <span class="num">0.51</span> for LRU</li>
+      <li>at 4x: <span class="num">0.95</span> vs 0.83 (H2O)</li>
+      <li>selecting from the last prefill tokens beats the full history by
+          <span class="num">+4.5/+5.1</span> cosine points</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>B243 - ternary decode at llama.cpp parity</h3>
+    <p>Fixed-rate 5 trits/byte stream, exact AVX2 dot in the TQ1_0 hook.</p>
+    <ul>
+      <li><span class="num">1.14x</span> token generation, <span class="num">0.95x</span> prompt
+          processing vs stock (run <span class="run">50566293203</span>), PPL parity</li>
+      <li>kernels <span class="num">5.5-18.5x</span> the f32 dot in isolation, 104 % of TQ1_0 RAM</li>
+    </ul>
+  </div>
+
+  <h2>Repositories</h2>
+  <ul>
+    <li><a href="https://github.com/bahira/xeno">bahira/xeno</a> - core library, VFS, XPv4, proofs</li>
+    <li><a href="https://github.com/bahira/xeno-llamacpp">bahira/xeno-llamacpp</a> - llama.cpp hooks, T3/B243</li>
+    <li><a href="https://github.com/bahira/xeno-osfs">bahira/xeno-osfs</a> - the lazy VFS</li>
+    <li><a href="https://github.com/bahira/xeno-gpu">bahira/xeno-gpu</a> - CUDA kernels</li>
+  </ul>
+
+  <footer>Every number above comes from a CI run log; negatives are published too.</footer>
+</main>
 </body>
 </html>
