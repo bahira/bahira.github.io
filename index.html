@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minimal App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f0f0f0; }
+    h1 { color: #333; }
+    button { padding: 10px 20px; font-size: 16px; margin: 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Hello from Minimal App!</h1>
+  <p>Created and deployed with smallest TTM.</p>
+  <button onclick="document.getElementById('count').textContent = parseInt(document.getElementById('count').textContent) + 1">Click me: <span id="count">0</span></button>
+  <p>Current time: <span id="time"></span></p>
+  <script>
+    function updateTime() {
+      document.getElementById('time').textContent = new Date().toLocaleString();
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+  </script>
+</body>
+</html>
