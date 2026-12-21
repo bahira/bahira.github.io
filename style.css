@@ -276,14 +276,15 @@ h1 {
 /* ---- Live WASM Boot Strip ---- */
 .boot-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 0;
   border-top: 1px solid var(--rule);
   margin: 0 -2rem -1.5rem;
 }
 .led-cell {
-  padding: 0.68rem 1rem;
+  padding: 0.65rem 1rem;
   border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   gap: 0.18rem;

@@ -2,7 +2,7 @@
 
 # `bahira.github.io` — XENO Live WebAssembly Silicon Observatory
 
-**Six Zero-Import Freestanding `wasm32` Modules (120 KB Total) Running Live in the Browser**
+**Nine Zero-Import Freestanding `wasm32` Modules (89 KB WASM / ~132 KB Total with Assets) Running Live in the Browser**
 
 [![Live Lab](https://img.shields.io/badge/Live%20WASM%20Lab-bahira.github.io-22c55e?logo=github)](https://bahira.github.io/)
 [![Shift-Left](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml/badge.svg)](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml)
@@ -21,6 +21,9 @@
 | **04** | `xeno_xvm.wasm` | `xeno_core.h` + `xeno_video_lazarus.h` + `XBT1` pager | `22.5 KB` | Real `xeno-kernel/payload.xn27` (`120 B → 1 780 B` bit-exact) + interactive 4-byte GF(2) CRC32C self-healer (`PSNR = ∞`) |
 | **05** | `vaektor.wasm` | Unmodified `Vaektor/release/vaektor.wasm` | `8.6 KB` | Interactive 3D SE(3) rigid frame, `exp`/`log` (`rt 2.2e-16`), 6×6 Jacobian (`‖J·J⁻¹ − I‖ = 2.2e-16`) & 16,384-pose batch bench |
 | **06** | `KILO-PDF` JS/Canvas VM | ISO 32000-1 `/ShadingType 1` + `/FunctionType 4` | built-in | 256×256 live PostScript calculator shader + downloadable valid `.pdf` (`0 /JS`, `0 /Image`) |
+| **07** | `xl_v15_bench.wasm` | `xeno-arch/native/xl_v15_bench.xl` → `xlc.py` v1.6.0 | `4.9 KB` | Single-source XL v1.6 kernels: `ternlog_circuit`, `@spear_fast` `gelu_spear`, `sgemm_128x128`, `photon_dual_bounds`, `so3_batch` |
+| **08** | `xeno_soma_quant.wasm` | `xeno-arch/native/xeno_soma_quant.c` (Apache-2.0) | `21.9 KB` | `TCQ8` (`2.297 bpp` Had128+Viterbi), `T-MAC` (`0` FP muls), 50% sparse `SwiGLU`, and live keystroke zero-FLOP `SuffixSpec` |
+| **09** | `xeno_soma_mem.wasm` | `xeno-arch/native/xeno_soma_mem.c` (Apache-2.0) | `11.7 KB` | Constant `O(1)-KV` hybrid (`51,468 B`), Tropical `L∞` `AABB` pruning (`0` `exp`/`vmul`), and zero-BLAS `f64` Jacobi SVD `Procrustes` |
 
 ## Rebuild Reproducibly
 

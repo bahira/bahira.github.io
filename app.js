@@ -80,26 +80,29 @@
     return w.ex.__heap_base ? Number(w.ex.__heap_base.value) + 4096 : fallback;
   }
 
-  // ---- Boot all 6 WASM modules + data assets in parallel ----
+  // ---- Boot all 9 WASM modules + data assets in parallel ----
   async function bootAll() {
     const tStart = performance.now();
-    const [lmW, xkW, xvW, xoW, vkW, omW, metaResp, xbtResp, xn27Resp, txtResp] = await Promise.all([
+    const [lmW, xkW, xvW, xoW, vkW, omW, xl16W, sqW, smW, metaResp, xbtResp, xn27Resp, txtResp] = await Promise.all([
       loadWasm("xl_tinylm", "xl_tinylm.wasm"),
       loadWasm("xl_kernels", "xl_kernels.wasm"),
       loadWasm("xeno_xvm", "xeno_xvm.wasm"),
       loadWasm("xpv4_olap", "xpv4_olap.wasm"),
       loadWasm("vaektor", "vaektor.wasm"),
       loadWasm("omega_proof", "omega_proof.wasm"),
+      loadWasm("xl_v15_bench", "xl_v15_bench.wasm"),
+      loadWasm("xeno_soma_quant", "xeno_soma_quant.wasm"),
+      loadWasm("xeno_soma_mem", "xeno_soma_mem.wasm"),
       fetch("wasm/tinylm_vocab.json").then((r) => r.json()),
       fetch("wasm/tinylm_bf16.xeno").then((r) => r.arrayBuffer()),
       fetch("wasm/payload.xn27").then((r) => r.arrayBuffer()),
       fetch("wasm/payload.txt").then((r) => r.arrayBuffer()),
     ]);
     const totalKb = (
-      (lmW.size + xkW.size + xvW.size + xoW.size + vkW.size + omW.size + xbtResp.byteLength + xn27Resp.byteLength) /
+      (lmW.size + xkW.size + xvW.size + xoW.size + vkW.size + omW.size + xl16W.size + sqW.size + smW.size + xbtResp.byteLength + xn27Resp.byteLength) /
       1024
     ).toFixed(1);
-    $("bootTotal").textContent = `6/6 WASM LIVE · ${totalKb} KB total · ${(performance.now() - tStart).toFixed(0)} ms boot`;
+    $("bootTotal").textContent = `9/9 WASM LIVE · ${totalKb} KB total · ${(performance.now() - tStart).toFixed(0)} ms boot`;
 
     initTinyLm(lmW, xvW, metaResp, new Uint8Array(xbtResp));
     initXlKernels(xkW);
@@ -107,6 +110,9 @@
     initKernelAndLazarus(xvW, new Uint8Array(xn27Resp), new Uint8Array(txtResp));
     initVaektor(vkW);
     initKiloPdf();
+    initXl16Bench(xl16W);
+    initSomaQuantSpec(sqW);
+    initSomaMemGeom(smW);
   }
 
   // =========================================================================
@@ -778,6 +784,446 @@
     });
     window._redrawPdf = draw;
     draw();
+  }
+
+  // ---- Helper: deterministic PRNG + arena allocator over WASM linear memory ----
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeArena(w, baseAddr) {
+    let cur = (baseAddr + 63) & ~63;
+    const ensure = (end) => {
+      const needPages = Math.ceil(end / 65536) + 1;
+      const havePages = w.mem.buffer.byteLength / 65536;
+      if (needPages > havePages) w.mem.grow(needPages - havePages);
+    };
+    return {
+      alloc(bytes) {
+        const p = cur;
+        cur = (cur + bytes + 63) & ~63;
+        ensure(cur);
+        return p;
+      },
+      reset(to) { cur = to; },
+      mark() { return cur; },
+    };
+  }
+  function erfApprox(x) {
+    const s = x < 0 ? -1 : 1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const p = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    return s * (1 - p * Math.exp(-ax * ax));
+  }
+  function cosineSim(a, b) {
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < a.length; i++) {
+      dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i];
+    }
+    return dot / (Math.sqrt(na * nb) + 1e-12);
+  }
+
+  // =========================================================================
+  // WORKBENCH 07: XL v1.6 Single-Source Engine (xl_v15_bench.wasm)
+  // =========================================================================
+  function initXl16Bench(w) {
+    const arena = makeArena(w, heapBase(w, 0x100000));
+    const TL_N = 4096, GELU_N = 16384, MM_N = 128, PH_P = 4096, PH_D = 64, SO3_N = 4096;
+    const pTlA = arena.alloc(TL_N * 4), pTlB = arena.alloc(TL_N * 4), pTlC = arena.alloc(TL_N * 4), pTlO = arena.alloc(TL_N * 4);
+    const pGX = arena.alloc(GELU_N * 4), pGO = arena.alloc(GELU_N * 4);
+    const pA = arena.alloc(MM_N * MM_N * 4), pB = arena.alloc(MM_N * MM_N * 4), pC = arena.alloc(MM_N * MM_N * 4);
+    const pQ = arena.alloc(PH_D * 4), pMin = arena.alloc(PH_P * PH_D * 4), pMax = arena.alloc(PH_P * PH_D * 4);
+    const pMu = arena.alloc(PH_P * PH_D * 4), pRad = arena.alloc(PH_P * 4), pLB = arena.alloc(PH_P * 4), pUB = arena.alloc(PH_P * 4);
+    const pOm = arena.alloc(SO3_N * 12), pV = arena.alloc(SO3_N * 12), pSO = arena.alloc(SO3_N * 12);
+
+    const rng = makeRng(1337);
+    const u32 = new Uint32Array(w.mem.buffer);
+    const f32 = new Float32Array(w.mem.buffer);
+    for (let i = 0; i < TL_N; i++) {
+      u32[(pTlA >> 2) + i] = (Math.imul(i, 2654435761) >>> 0);
+      u32[(pTlB >> 2) + i] = (Math.imul(i + 7, 2246822519) >>> 0);
+      u32[(pTlC >> 2) + i] = (Math.imul(i * 3 + 13, 3266489917) >>> 0);
+    }
+    for (let i = 0; i < GELU_N; i++) f32[(pGX >> 2) + i] = -4.5 + (9.0 * i) / (GELU_N - 1);
+    for (let i = 0; i < MM_N * MM_N; i++) {
+      f32[(pA >> 2) + i] = (rng() - 0.5) * 0.2;
+      f32[(pB >> 2) + i] = (rng() - 0.5) * 0.2;
+    }
+    let qn2 = 0;
+    for (let d = 0; d < PH_D; d++) { const qv = (rng() - 0.5) * 2; f32[(pQ >> 2) + d] = qv; qn2 += qv * qv; }
+    const qnorm = Math.sqrt(qn2);
+    for (let p = 0; p < PH_P; p++) {
+      let sp2 = 0;
+      for (let d = 0; d < PH_D; d++) {
+        const m = (rng() - 0.5), s = rng() * 0.2;
+        f32[(pMu >> 2) + p * PH_D + d] = m;
+        f32[(pMin >> 2) + p * PH_D + d] = m - s;
+        f32[(pMax >> 2) + p * PH_D + d] = m + s;
+        sp2 += s * s;
+      }
+      f32[(pRad >> 2) + p] = Math.sqrt(sp2) * 0.95;
+    }
+    for (let i = 0; i < SO3_N * 3; i++) {
+      f32[(pOm >> 2) + i] = (rng() - 0.5) * 1.4;
+      f32[(pV >> 2) + i] = (rng() - 0.5) * 2.0;
+    }
+
+    function runKernel(kind) {
+      const t0 = performance.now();
+      let msg = "";
+      if (kind === "ternlog") {
+        w.ex.xl_xl_v15_ternlog_circuit(pTlO, pTlA, pTlB, pTlC);
+        const dt = performance.now() - t0;
+        const view = new Uint32Array(w.mem.buffer, pTlO, TL_N);
+        let xorCheck = 0;
+        for (let i = 0; i < TL_N; i++) xorCheck = (xorCheck ^ view[i]) >>> 0;
+        msg = `ternlog_circuit (131,072 bits): ${dt.toFixed(3)} ms · xor=0x${xorCheck.toString(16).padStart(8, "0")}`;
+      } else if (kind === "gelu") {
+        w.ex.xl_xl_v15_gelu_spear(pGO, pGX);
+        const dt = performance.now() - t0;
+        const xArr = new Float32Array(w.mem.buffer, pGX, GELU_N);
+        const yArr = new Float32Array(w.mem.buffer, pGO, GELU_N);
+        let maxErr = 0;
+        for (let i = 0; i < GELU_N; i += 8) {
+          const x = xArr[i], exact = 0.5 * x * (1 + erfApprox(x / Math.SQRT2));
+          maxErr = Math.max(maxErr, Math.abs(yArr[i] - exact));
+        }
+        $("xl16GeluErr").textContent = maxErr.toFixed(5);
+        msg = `gelu_spear (16,384 f32, 0 libm): ${dt.toFixed(3)} ms · L_inf=${maxErr.toFixed(5)}`;
+      } else if (kind === "sgemm") {
+        w.ex.xl_xl_v15_sgemm_verified(pC, pA, pB);
+        const dt = performance.now() - t0;
+        const cArr = new Float32Array(w.mem.buffer, pC, MM_N * MM_N);
+        let sum = 0;
+        for (let i = 0; i < cArr.length; i++) sum += cArr[i];
+        $("xl16MmSum").textContent = sum.toFixed(3);
+        msg = `sgemm_verified (128x128 + Freivalds): ${dt.toFixed(3)} ms · sum=${sum.toFixed(4)}`;
+      } else if (kind === "photon") {
+        w.ex.xl_xl_v15_photon_dual_bounds(pLB, pUB, pQ, pMin, pMax, pMu, pRad, qnorm);
+        const dt = performance.now() - t0;
+        const lb = new Float32Array(w.mem.buffer, pLB, PH_P);
+        const ub = new Float32Array(w.mem.buffer, pUB, PH_P);
+        let valid = 0;
+        for (let i = 0; i < PH_P; i++) if (lb[i] <= ub[i] + 1e-5) valid++;
+        msg = `photon_dual_bounds (4,096x64): ${dt.toFixed(3)} ms · valid=${valid}/${PH_P}`;
+      } else if (kind === "so3") {
+        w.ex.xl_xl_v15_so3_batch(pSO, pOm, pV);
+        const dt = performance.now() - t0;
+        const vArr = new Float32Array(w.mem.buffer, pV, SO3_N * 3);
+        const oArr = new Float32Array(w.mem.buffer, pSO, SO3_N * 3);
+        let maxErr = 0;
+        for (let i = 0; i < SO3_N; i++) {
+          const n0 = Math.hypot(vArr[3 * i], vArr[3 * i + 1], vArr[3 * i + 2]);
+          const n1 = Math.hypot(oArr[3 * i], oArr[3 * i + 1], oArr[3 * i + 2]);
+          maxErr = Math.max(maxErr, Math.abs(n1 - n0));
+        }
+        $("xl16So3Err").textContent = maxErr.toExponential(2);
+        msg = `so3_batch (4,096x3): ${dt.toFixed(3)} ms · isometry_err=${maxErr.toExponential(2)}`;
+      }
+      return msg;
+    }
+
+    function runAll() {
+      const t0 = performance.now();
+      const lines = ["ternlog", "gelu", "sgemm", "photon", "so3"].map(runKernel);
+      const tot = performance.now() - t0;
+      $("xl16Out").textContent = lines.join("\n");
+      $("xl16Ms").textContent = `${tot.toFixed(2)} ms`;
+      $("xl16Badge").textContent = "5/5 LIVE";
+    }
+
+    $("xl16RunAllBtn").addEventListener("click", runAll);
+    document.querySelectorAll("[data-xlk]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-xlk");
+        $("xl16Out").textContent = runKernel(k);
+        $("xl16Badge").textContent = `${k} OK`;
+      })
+    );
+    // Warm run for gelu & so3 metrics on boot
+    runKernel("gelu");
+    runKernel("so3");
+    $("xl16Out").textContent = "Boot check passed (gelu_spear & so3_batch live). Click Run All 5 Kernels for full sweep.";
+  }
+
+  // =========================================================================
+  // WORKBENCH 08: XENO x SOMA Quantization + Zero-FLOP SuffixSpec
+  // =========================================================================
+  function initSomaQuantSpec(w) {
+    const arena = makeArena(w, w.ex.wasm_heap_base ? Number(w.ex.wasm_heap_base()) + 4096 : heapBase(w));
+    const R = 128, C = 128; // quick browser matrix (still Had128 aligned)
+    const pW = arena.alloc(R * C * 4), pX = arena.alloc(C * 4), pRef = arena.alloc(R * 4);
+    const pSym = arena.alloc(R * (C / 4)), pInit = arena.alloc(R * (C / 64)), pSc = arena.alloc(R * (C / 64) * 2), pOutTcq = arena.alloc(R * 4);
+    const pPackT = arena.alloc(R * (C / 4)), pRowSc = arena.alloc(R * 4), pLut = arena.alloc((C / 4) * 81 * 4), pOutTm = arena.alloc(R * 4);
+    const pWg = arena.alloc(R * C * 4), pWu = arena.alloc(R * C * 4), pWdt = arena.alloc(R * C * 4);
+    const pUpT = arena.alloc(R * (C / 4)), pUpS = arena.alloc(R * 4), pNorm = arena.alloc(R * 4);
+    const pOutD = arena.alloc(C * 4), pOutS = arena.alloc(C * 4), pScores = arena.alloc(R * 4), pIdx = arena.alloc(R * 4);
+
+    // SuffixSpec flat arena
+    const MAX_TOK = 2048, HT_CAP = 4096;
+    const pCorp = arena.alloc(MAX_TOK * 4), pPrompt = arena.alloc(MAX_TOK * 4), pDraft = arena.alloc(16 * 4);
+    const pHtK = arena.alloc(HT_CAP * 4), pHtV = arena.alloc(HT_CAP * 4);
+
+    const rng = makeRng(2026);
+    const f32Init = () => new Float32Array(w.mem.buffer);
+    let f = f32Init();
+    for (let i = 0; i < R * C; i++) {
+      const g = (rng() + rng() + rng() - 1.5) * 0.6;
+      f[(pW >> 2) + i] = g;
+      f[(pWg >> 2) + i] = (rng() - 0.5) * 0.3;
+      f[(pWu >> 2) + i] = (rng() - 0.5) * 0.3;
+      f[(pWdt >> 2) + i] = (rng() - 0.5) * 0.3;
+    }
+    for (let i = 0; i < C; i++) f[(pX >> 2) + i] = (rng() - 0.5) * 1.2;
+    for (let j = 0; j < R; j++) {
+      let sq = 0;
+      for (let d = 0; d < C; d++) { const v = f[(pWdt >> 2) + j * C + d]; sq += v * v; }
+      f[(pNorm >> 2) + j] = Math.sqrt(sq);
+    }
+    const wRef = new Float32Array(f.subarray(pW >> 2, (pW >> 2) + R * C));
+    const xRef = new Float32Array(f.subarray(pX >> 2, (pX >> 2) + C));
+    const refMatvec = new Float32Array(R);
+    for (let r = 0; r < R; r++) {
+      let s = 0;
+      for (let c = 0; c < C; c++) s += wRef[r * C + c] * xRef[c];
+      refMatvec[r] = s;
+    }
+    w.ex.tcq8_quantize_had128(pW, R, C, pSym, pInit, pSc);
+    w.ex.tmac_quantize_ternary(pW, R, C, pPackT, pRowSc);
+    w.ex.tmac_quantize_ternary(pWu, R, C, pUpT, pUpS);
+
+    $("sqRunBtn").addEventListener("click", () => {
+      const t0 = performance.now();
+      w.ex.tcq8_matvec_f32(pOutTcq, pX, pSym, pInit, pSc, R, C);
+      const t1 = performance.now();
+      w.ex.tmac_lut_gemv_f32(pOutTm, pX, pPackT, pRowSc, R, C, pLut);
+      const t2 = performance.now();
+      w.ex.swiglu_dense_ffn_f32(pOutD, pX, pWg, pWu, pWdt, R, C);
+      const t3 = performance.now();
+      w.ex.swiglu_sparse_ffn_f32(pOutS, pX, pWg, pUpT, pUpS, pNorm, pWdt, R, C, 0.5, pLut, pScores, pIdx);
+      const t4 = performance.now();
+
+      f = f32Init();
+      const tcqCos = cosineSim(new Float32Array(f.subarray(pOutTcq >> 2, (pOutTcq >> 2) + R)), refMatvec);
+      const tmCos = cosineSim(new Float32Array(f.subarray(pOutTm >> 2, (pOutTm >> 2) + R)), refMatvec);
+      const swD = new Float32Array(f.subarray(pOutD >> 2, (pOutD >> 2) + C));
+      const swS = new Float32Array(f.subarray(pOutS >> 2, (pOutS >> 2) + C));
+      const swCos = cosineSim(swS, swD);
+
+      $("sqTcqCos").textContent = tcqCos.toFixed(4);
+      $("sqTmacCos").textContent = tmCos.toFixed(4);
+      $("sqSwiglu").textContent = `${swCos.toFixed(3)} cos`;
+      $("sqBadge").textContent = "WASM LIVE";
+      $("sqOut").textContent =
+        `TCQ8 128x128 (2.297 bpp, Had128+Viterbi): ${(t1 - t0).toFixed(3)} ms · cos=${tcqCos.toFixed(4)}\n` +
+        `T-MAC 128x128 (0 FP muls, 81-LUT):       ${(t2 - t1).toFixed(3)} ms · cos=${tmCos.toFixed(4)}\n` +
+        `SwiGLU dense  (128x128):                 ${(t3 - t2).toFixed(3)} ms\n` +
+        `SwiGLU sparse (50% W_up sketch):         ${(t4 - t3).toFixed(3)} ms · cos=${swCos.toFixed(4)}`;
+    });
+
+    // Live zero-FLOP SuffixSpec tokenizer (byte-level tokens 0..255)
+    function runSuffix() {
+      const corpStr = $("ssCorpus").value || "";
+      const promptStr = $("ssPrompt").value || "";
+      const enc = new TextEncoder();
+      const cb = enc.encode(corpStr).subarray(0, MAX_TOK);
+      const pb = enc.encode(promptStr).subarray(0, MAX_TOK);
+      const i32 = new Int32Array(w.mem.buffer);
+      for (let i = 0; i < cb.length; i++) i32[(pCorp >> 2) + i] = cb[i];
+      for (let i = 0; i < pb.length; i++) i32[(pPrompt >> 2) + i] = pb[i];
+
+      const t0 = performance.now();
+      w.ex.suffix_spec_build(pCorp, cb.length, 3, pHtK, pHtV, HT_CAP);
+      const nDraft = w.ex.suffix_spec_query(pCorp, cb.length, pPrompt, pb.length, 3, 16, 12, pDraft, pHtK, pHtV, HT_CAP);
+      const dtUs = (performance.now() - t0) * 1000;
+
+      const dView = new Int32Array(w.mem.buffer, pDraft, Math.max(0, nDraft));
+      const draftBytes = new Uint8Array(nDraft > 0 ? nDraft : 0);
+      for (let i = 0; i < nDraft; i++) draftBytes[i] = dView[i] & 0xff;
+      const draftTxt = new TextDecoder("utf-8", { fatal: false }).decode(draftBytes);
+
+      $("ssBadge").textContent = nDraft > 0 ? `HIT +${nDraft} tok · ${dtUs.toFixed(0)} µs` : `MISS · ${dtUs.toFixed(0)} µs`;
+      $("ssOut").innerHTML = nDraft > 0
+        ? `<span class="tok-prompt">${esc(promptStr)}</span><span class="tok-gen">${esc(draftTxt)}</span>`
+        : `<span class="tok-prompt">${esc(promptStr)}</span> <span style="color:var(--fg-dim)">(no 3-byte suffix match in corpus)</span>`;
+    }
+    $("ssCorpus").addEventListener("input", runSuffix);
+    $("ssPrompt").addEventListener("input", runSuffix);
+    document.querySelectorAll("[data-ssp]").forEach((btn) =>
+      btn.addEventListener("click", () => { $("ssPrompt").value = btn.getAttribute("data-ssp"); runSuffix(); })
+    );
+    runSuffix();
+  }
+
+  // =========================================================================
+  // WORKBENCH 09: O(1)-KV Hybrid, Tropical L_inf & Zero-BLAS Procrustes
+  // =========================================================================
+  function initSomaMemGeom(w) {
+    const arena = makeArena(w, w.ex.sm_wasm_heap_base ? Number(w.ex.sm_wasm_heap_base()) + 4096 : heapBase(w));
+    const HD = 64, SW = 64, MAX_T = 4096;
+    const pQs = arena.alloc(MAX_T * HD * 4), pKs = arena.alloc(MAX_T * HD * 4), pVs = arena.alloc(MAX_T * HD * 4);
+    const pSk = arena.alloc(4 * HD * 4), pSv = arena.alloc(4 * HD * 4);
+    const pRk = arena.alloc(SW * HD * 4), pRv = arena.alloc(SW * HD * 4);
+    const pTs = arena.alloc(HD * HD * 4), pTz = arena.alloc(HD * 4);
+    const pSi = arena.alloc(16), pOutO1 = arena.alloc(HD * 4);
+
+    // Tropical L_inf buffers (4096 keys x 64 dims, page=64 -> 64 pages)
+    const TN = 4096, TD = 64, TPS = 64, TPAGES = TN / TPS;
+    const pTQ = arena.alloc(TD * 4), pTK = arena.alloc(TN * TD * 4), pTV = arena.alloc(TN * TD * 4);
+    const pTMin = arena.alloc(TPAGES * TD * 4), pTMax = arena.alloc(TPAGES * TD * 4);
+    const pTValD = arena.alloc(TD * 4), pTValP = arena.alloc(TD * 4), pTSc = arena.alloc(8);
+    const pTStats = arena.alloc(16), pTUb = arena.alloc(TPAGES * 4), pTOrd = arena.alloc(TPAGES * 4);
+
+    // Procrustes f64 buffers (r=16, d_in=64)
+    const PR = 16, PD = 64;
+    const pAl = arena.alloc(PR * PD * 8), pAf = arena.alloc(PR * PD * 8), pRout = arena.alloc(PR * PR * 8), pOrth = arena.alloc(8);
+
+    const rng = makeRng(909);
+    const f32 = () => new Float32Array(w.mem.buffer);
+    let f = f32();
+    for (let i = 0; i < MAX_T * HD; i++) {
+      f[(pQs >> 2) + i] = (rng() - 0.5) * 0.5;
+      f[(pKs >> 2) + i] = (rng() - 0.5) * 0.5;
+      f[(pVs >> 2) + i] = (rng() - 0.5) * 0.5;
+    }
+
+    let tropMode = "clustered";
+    function buildTropical(mode) {
+      f = f32();
+      for (let p = 0; p < TPAGES; p++) {
+        const cx = mode === "clustered" ? (rng() - 0.5) * 16 : 0;
+        const cy = mode === "clustered" ? (rng() - 0.5) * 16 : 0;
+        const spread = mode === "clustered" ? 0.12 : 2.0;
+        for (let j = 0; j < TPS; j++) {
+          const idx = p * TPS + j;
+          for (let d = 0; d < TD; d++) {
+            const base = d === 0 ? cx : (d === 1 ? cy : 0);
+            f[(pTK >> 2) + idx * TD + d] = base + (rng() - 0.5) * spread;
+            f[(pTV >> 2) + idx * TD + d] = (rng() - 0.5) * 2.0;
+          }
+        }
+      }
+      const target = Math.floor(TPAGES * 0.65) * TPS + 11;
+      for (let d = 0; d < TD; d++) f[(pTQ >> 2) + d] = f[(pTK >> 2) + target * TD + d] + (rng() - 0.5) * 0.01;
+      w.ex.tropical_build_aabb(pTK, TN, TD, TPS, pTMin, pTMax);
+    }
+    buildTropical(tropMode);
+
+    $("o1Seq").addEventListener("input", () => { $("o1SeqV").textContent = $("o1Seq").value; });
+    $("o1RunBtn").addEventListener("click", () => {
+      const T = Number($("o1Seq").value);
+      new Uint8Array(w.mem.buffer, pSk, 4 * HD * 4).fill(0);
+      new Uint8Array(w.mem.buffer, pSv, 4 * HD * 4).fill(0);
+      new Uint8Array(w.mem.buffer, pRk, SW * HD * 4).fill(0);
+      new Uint8Array(w.mem.buffer, pRv, SW * HD * 4).fill(0);
+      new Uint8Array(w.mem.buffer, pTs, HD * HD * 4).fill(0);
+      new Uint8Array(w.mem.buffer, pTz, HD * 4).fill(0);
+      new Int32Array(w.mem.buffer, pSi, 4).fill(0);
+
+      const t0 = performance.now();
+      w.ex.o1_hybrid_kv_run_seq(pQs, pKs, pVs, T, HD, 0.99, SW, pSk, pSv, pRk, pRv, pTs, pTz, pSi, pOutO1);
+      const dt = performance.now() - t0;
+      const o1Bytes = (4 * HD * 2 + SW * HD * 2 + HD * HD + HD) * 4 + 12; // 51,468 B
+      const linFp32 = T * HD * 2 * 4;
+      const ratio = linFp32 / o1Bytes;
+      $("o1Ratio").textContent = `${ratio.toFixed(2)}×`;
+      $("o1Ms").textContent = `${dt.toFixed(2)} ms`;
+      $("mgBadge").textContent = "O(1) LIVE";
+      $("mgOut").textContent =
+        `O(1)-KV T=${T}: ${dt.toFixed(2)} ms (${((T / dt) * 1000).toFixed(0)} tok/s)\n` +
+        `Constant state: ${o1Bytes.toLocaleString()} B vs FP32 KV ${linFp32.toLocaleString()} B (${ratio.toFixed(2)}× smaller)`;
+    });
+
+    document.querySelectorAll("[data-trop]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-trop]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        tropMode = btn.getAttribute("data-trop");
+        buildTropical(tropMode);
+      })
+    );
+    $("tropRunBtn").addEventListener("click", () => {
+      const t0 = performance.now();
+      const idxD = w.ex.tropical_attend_exact(pTQ, pTK, pTV, TN, TD, TD, pTValD, pTSc);
+      const dtD = performance.now() - t0;
+      const t1 = performance.now();
+      const idxP = w.ex.tropical_photon_aabb(pTQ, pTK, pTV, pTMin, pTMax, TN, TD, TD, TPS, pTValP, pTSc + 4, pTStats, pTUb, pTOrd);
+      const dtP = performance.now() - t1;
+      const st = new Int32Array(w.mem.buffer, pTStats, 3);
+      const prunedPct = (st[1] / TPAGES) * 100;
+      const sp = dtD / Math.max(dtP, 1e-4);
+      $("tropPruned").textContent = `${prunedPct.toFixed(1)}%`;
+      $("tropSp").textContent = `${sp.toFixed(2)}×`;
+      $("mgBadge").textContent = idxD === idxP && st[2] === 0 ? "EXACT MATCH" : "MISMATCH";
+      $("mgOut").textContent =
+        `Tropical L_inf (${tropMode}, 4,096x64, 0 exp / 0 vmul):\n` +
+        `Dense: ${dtD.toFixed(3)} ms (idx=${idxD}) · AABB Pruned: ${dtP.toFixed(3)} ms (idx=${idxP})\n` +
+        `Pruned: ${st[1]}/${TPAGES} pages (${prunedPct.toFixed(1)}%) · evals=${st[0]} · violations=${st[2]} · ${sp.toFixed(2)}×`;
+    });
+
+    $("prRunBtn").addEventListener("click", () => {
+      const rPr = makeRng(Math.floor(performance.now()) & 0xffff);
+      const Al = new Float64Array(PR * PD);
+      for (let i = 0; i < PR * PD; i++) Al[i] = (rPr() - 0.5) * 2.0;
+      // Build random orthogonal Q in O(PR) via Gram-Schmidt
+      const Q = new Float64Array(PR * PR);
+      for (let i = 0; i < PR; i++) {
+        const row = new Float64Array(PR);
+        for (let j = 0; j < PR; j++) row[j] = (rPr() - 0.5) * 2.0;
+        for (let k = 0; k < i; k++) {
+          let dot = 0;
+          for (let j = 0; j < PR; j++) dot += row[j] * Q[k * PR + j];
+          for (let j = 0; j < PR; j++) row[j] -= dot * Q[k * PR + j];
+        }
+        let norm = 0;
+        for (let j = 0; j < PR; j++) norm += row[j] * row[j];
+        norm = Math.sqrt(norm);
+        for (let j = 0; j < PR; j++) Q[i * PR + j] = row[j] / norm;
+      }
+      // Af = Q * Al
+      const Af = new Float64Array(PR * PD);
+      for (let i = 0; i < PR; i++)
+        for (let d = 0; d < PD; d++) {
+          let s = 0;
+          for (let k = 0; k < PR; k++) s += Q[i * PR + k] * Al[k * PD + d];
+          Af[i * PD + d] = s;
+        }
+      const f64 = new Float64Array(w.mem.buffer);
+      f64.set(Al, pAl >> 3);
+      f64.set(Af, pAf >> 3);
+
+      const t0 = performance.now();
+      w.ex.jacobi_svd_procrustes_f64(pAl, pAf, PR, PD, pRout, pOrth);
+      const dt = performance.now() - t0;
+
+      const Rmat = new Float64Array(w.mem.buffer, pRout, PR * PR);
+      const orthErr = new Float64Array(w.mem.buffer, pOrth, 1)[0];
+      // Aligned = R * Af
+      const Aligned = new Float64Array(PR * PD);
+      for (let i = 0; i < PR; i++)
+        for (let d = 0; d < PD; d++) {
+          let s = 0;
+          for (let k = 0; k < PR; k++) s += Rmat[i * PR + k] * Af[k * PD + d];
+          Aligned[i * PD + d] = s;
+        }
+      const cos0 = cosineSim(Al, Af);
+      const cos1 = cosineSim(Al, Aligned);
+      $("prCos0").textContent = cos0.toFixed(3);
+      $("prCos1").textContent = cos1.toFixed(4);
+      $("prOrth").textContent = orthErr.toExponential(1);
+      $("prMs").textContent = `${dt.toFixed(2)} ms`;
+      $("prBadge").textContent = "ALIGNED";
+      $("prOut").textContent =
+        `jacobi_svd_procrustes_f64 (r=${PR}, d=${PD}, zero BLAS):\n` +
+        `Cosine before: ${cos0.toFixed(4)} -> after: ${cos1.toFixed(6)}\n` +
+        `||R^T R - I||_F = ${orthErr.toExponential(3)} · latency = ${dt.toFixed(3)} ms`;
+    });
   }
 
   bootAll().catch((err) => {

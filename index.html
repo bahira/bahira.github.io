@@ -19,19 +19,23 @@
         <a href="#wb-kernel">04 Kernel</a>
         <a href="#wb-se3">05 SE(3)</a>
         <a href="#wb-pdf">06 PDF</a>
-        <a href="#ledger">13 Sites</a>
+        <a href="#wb-xl16">07 XL v1.6</a>
+        <a href="#wb-quant">08 Quant</a>
+        <a href="#wb-mem">09 O(1)+Trop</a>
+        <a href="#ledger">14 Sites</a>
       </nav>
       <div class="top-right">
         <details class="site-menu">
-          <summary>13 Sites &#9662;</summary>
+          <summary>14 Sites &#9662;</summary>
           <div class="menu-drop">
-            <a href="https://bahira.github.io/">Hub Observatory <span>live</span></a>
+            <a href="https://bahira.github.io/">Hub Observatory <span>9 WASM</span></a>
+            <a href="https://github.com/bahira/xeno-arch">xeno-arch <span>XIB-v3</span></a>
             <a href="https://bahira.github.io/xeno/">xeno <span>BF16</span></a>
-            <a href="https://bahira.github.io/xeno-lang/">xeno-lang <span>XL v1.4.2</span></a>
+            <a href="https://bahira.github.io/xeno-lang/">xeno-lang <span>XL v1.6.0</span></a>
             <a href="https://bahira.github.io/xeno-osfs/">xeno-osfs <span>VFS</span></a>
             <a href="https://bahira.github.io/SpearVM/">SpearVM <span>W^X JIT</span></a>
             <a href="https://bahira.github.io/xeno-browser/">xeno-browser <span>v6.6+</span></a>
-            <a href="https://bahira.github.io/kernel-forge/">kernel-forge <span>Bernstein</span></a>
+            <a href="https://bahira.github.io/kernel-forge/">kernel-forge <span>Lean 4</span></a>
             <a href="https://bahira.github.io/xeno-kernel/">xeno-kernel <span>UEFI</span></a>
             <a href="https://bahira.github.io/Vaektor/">Vaektor <span>SE(3)</span></a>
             <a href="https://bahira.github.io/omega-inference/">omega-inference <span>certs</span></a>
@@ -50,18 +54,18 @@
       <div class="mh-kicker">
         <span>Zero-Import Freestanding WebAssembly</span>
         <span>&middot;</span>
-        <span id="bootTotal">Booting 6 WASM modules + XBT1 BF16 weights&hellip;</span>
+        <span id="bootTotal">Booting 9 WASM modules + XBT1 BF16 weights&hellip;</span>
       </div>
       <h1>Real Code. Running Live in Your Browser.</h1>
       <p class="mh-lead">
-        No mockups, no prerecorded videos, no external CDNs. Six standalone <code>wasm32</code> binaries compiled directly from
-        <code>xeno-lang</code> (<code>xlc.py</code>), <code>xeno_core.h</code>, <code>xeno_video_lazarus.h</code>, <code>xenodb_omega.h</code>,
-        <code>Vaektor</code>, and <code>omega-inference</code> execute right here inside <strong>120 KB</strong> total payload &mdash;
-        starting with a trained Transformer running over a lossless compressed <strong>XVM</strong> BF16 container.
+        No mockups, no prerecorded videos, no external CDNs. Nine standalone <code>wasm32</code> binaries compiled directly from
+        <code>xeno-lang</code> (<code>xlc.py</code> v1.6.0), <code>xeno-arch</code> (<code>XENO &times; SOMA</code>), <code>xeno_core.h</code>,
+        <code>xeno_video_lazarus.h</code>, <code>xenodb_omega.h</code>, <code>Vaektor</code>, and <code>omega-inference</code> execute right here inside
+        <strong>127 KB</strong> total payload &mdash; from a compressed BF16 Transformer to <code>TCQ8</code>, <code>O(1)-KV</code>, Tropical <code>L&infin;</code>, and zero-BLAS Jacobi <code>Procrustes</code>.
       </p>
       <div class="mh-actions">
         <a class="btn btn-accent" href="#wb-lm">Run TinyLM in WASM</a>
-        <a class="btn btn-cyan" href="#wb-kernel">Boot XN27 Payload</a>
+        <a class="btn btn-cyan" href="#wb-xl16">Try XL v1.6 &amp; SOMA Labs</a>
         <button class="btn" id="fanfareBtn" type="button">Play Audio Fanfare</button>
         <a class="btn" href="https://github.com/bahira/bahira.github.io">Source &amp; build_wasm.sh</a>
       </div>
@@ -72,6 +76,9 @@
         <div class="led-cell" data-mod="xpv4_olap"><div class="led-top"><span class="led"></span>xpv4_olap.wasm</div><div class="led-meta">loading&hellip;</div></div>
         <div class="led-cell" data-mod="vaektor"><div class="led-top"><span class="led"></span>vaektor.wasm</div><div class="led-meta">loading&hellip;</div></div>
         <div class="led-cell" data-mod="omega_proof"><div class="led-top"><span class="led"></span>omega_proof.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xl_v15_bench"><div class="led-top"><span class="led"></span>xl_v15_bench.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xeno_soma_quant"><div class="led-top"><span class="led"></span>xeno_soma_quant.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xeno_soma_mem"><div class="led-top"><span class="led"></span>xeno_soma_mem.wasm</div><div class="led-meta">loading&hellip;</div></div>
       </div>
     </section>
 
@@ -318,29 +325,169 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
       </div>
     </section>
 
-    <!-- Bottom Ledger: 13 Sites -->
+    <!-- WORKBENCH 07: XL v1.6 Single-Source Engine -->
+    <section class="wb" id="wb-xl16">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">07</span> Live <code>XL v1.6</code> Single-Source Engine (AVX-512 &harr; WASM32)</h2>
+        <span class="wb-src">xeno-arch/native/xl_v15_bench.xl &rarr; xlc.py v1.6.0 &rarr; xl_v15_bench.wasm (4.9 KB, 0 imports)</span>
+      </div>
+      <div class="wb-body">
+        <p class="wb-desc">
+          The exact same <code>.xl</code> source compiles to <strong>582 <code>%zmm</code> + 4 <code>vpternlogd</code></strong> on native x86-64 AVX-512F
+          and to this <strong>5,055-byte zero-import <code>wasm32</code></strong> module running right here in your browser &mdash; including
+          <code>@spear_fast</code> quintic GELU, <code>@verify_freivalds</code> 128&times;128 SGEMM, <code>PHOTON-OMEGA</code> Dual <code>AABB&cap;Ball</code> bounds,
+          and batched <code>SO(3)</code> Rodrigues rotations.
+        </p>
+        <div class="panel">
+          <div class="panel-label">
+            <span>5 Real Compiled XL v1.6 Kernels</span>
+            <span class="badge ok" id="xl16Badge">ready</span>
+          </div>
+          <div class="row">
+            <button class="btn btn-accent" id="xl16RunAllBtn" type="button">Run All 5 Kernels in WASM</button>
+            <button class="chip" type="button" data-xlk="ternlog">ternlog_circuit</button>
+            <button class="chip" type="button" data-xlk="gelu">gelu_spear</button>
+            <button class="chip" type="button" data-xlk="sgemm">sgemm_128x128</button>
+            <button class="chip" type="button" data-xlk="photon">photon_dual_4096</button>
+            <button class="chip" type="button" data-xlk="so3">so3_batch_4096</button>
+          </div>
+          <div class="console" id="xl16Out" style="min-height:112px;margin-top:0.55rem">Ready. Click Run All 5 Kernels to execute xl_v15_bench.wasm.</div>
+          <div class="stat-strip">
+            <div class="stat"><div class="stat-k">GELU L&infin; vs erf</div><div class="stat-v ok" id="xl16GeluErr">&mdash;</div></div>
+            <div class="stat"><div class="stat-k">SO(3) Norm Err</div><div class="stat-v cy" id="xl16So3Err">&mdash;</div></div>
+            <div class="stat"><div class="stat-k">SGEMM Checksum</div><div class="stat-v" id="xl16MmSum">&mdash;</div></div>
+            <div class="stat"><div class="stat-k">Total WASM Time</div><div class="stat-v warn" id="xl16Ms">&mdash;</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKBENCH 08: XENO x SOMA Quantization & Zero-FLOP SuffixSpec -->
+    <section class="wb" id="wb-quant">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">08</span> Live <code>TCQ8</code>, <code>T-MAC</code>, Sparse <code>SwiGLU</code> &amp; <code>SuffixSpec</code></h2>
+        <span class="wb-src">xeno_soma_quant.wasm (21.9 KB, 0 imports, Apache-2.0)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split-eq">
+          <div class="panel">
+            <div class="panel-label">
+              <span>2.297 bpp Trellis + 0-Mul Ternary + 50% Sparse FFN</span>
+              <span class="badge cy" id="sqBadge">ready</span>
+            </div>
+            <div class="row">
+              <button class="btn btn-cyan" id="sqRunBtn" type="button">Run Quant + Sparse FFN in WASM</button>
+            </div>
+            <div class="console" id="sqOut" style="min-height:108px;margin-top:0.55rem">Ready. Runs TCQ8 (128&times;128, Had128 + 8-state Viterbi), T-MAC (0 FP muls, 81-entry LUT), and 50% sparse SwiGLU in browser WASM.</div>
+            <div class="stat-strip">
+              <div class="stat"><div class="stat-k">TCQ8 Rate</div><div class="stat-v ok" id="sqBpp">2.297 bpp</div></div>
+              <div class="stat"><div class="stat-k">TCQ8 Cosine</div><div class="stat-v cy" id="sqTcqCos">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">T-MAC Cosine</div><div class="stat-v" id="sqTmacCos">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">SwiGLU Sparse</div><div class="stat-v warn" id="sqSwiglu">&mdash;</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-label">
+              <span>Zero-FLOP O(1) SuffixSpec (Live Keystroke)</span>
+              <span class="badge ok" id="ssBadge">&mdash;</span>
+            </div>
+            <textarea id="ssCorpus" rows="4" aria-label="SuffixSpec corpus">fn matvec(y: f32[64], w: f32[64][64], x: f32[64]) {
+  for i in 0..64 {
+    let acc: f32 = 0.0
+    for j in 0..64 { acc += w[i, j] * x[j] }
+    y[i] = acc
+  }
+}</textarea>
+            <div class="row" style="margin-top:0.55rem">
+              <input id="ssPrompt" type="text" value="for j in 0.." style="flex:1;min-width:160px" aria-label="SuffixSpec prompt">
+              <button class="chip" type="button" data-ssp="for j in 0..">for j</button>
+              <button class="chip" type="button" data-ssp="let acc:">let acc</button>
+              <button class="chip" type="button" data-ssp="fn matvec">fn matvec</button>
+            </div>
+            <div class="console" id="ssOut" style="min-height:60px;margin-top:0.5rem"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKBENCH 09: O(1)-KV Hybrid, Tropical L_inf AABB & Zero-BLAS Procrustes -->
+    <section class="wb" id="wb-mem">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">09</span> Live <code>O(1)-KV</code>, Tropical <code>L&infin;</code> &amp; Jacobi <code>Procrustes</code></h2>
+        <span class="wb-src">xeno_soma_mem.wasm (11.7 KB, 0 imports, Apache-2.0)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split-eq">
+          <div class="panel">
+            <div class="panel-label">
+              <span>O(1)-KV Hybrid &amp; Tropical L&infin; AABB Pruning</span>
+              <span class="badge ok" id="mgBadge">ready</span>
+            </div>
+            <div class="slider-grid" style="grid-template-columns:1fr auto">
+              <label class="sl"><span>Seq T</span><input id="o1Seq" type="range" min="256" max="4096" step="256" value="1024"><span id="o1SeqV">1024</span></label>
+              <button class="btn btn-accent" id="o1RunBtn" type="button">Run O(1)-KV</button>
+            </div>
+            <div class="row" style="margin-top:0.55rem">
+              <button class="chip active" type="button" data-trop="clustered">Tropical Clustered</button>
+              <button class="chip" type="button" data-trop="uniform">Tropical Uniform (adv.)</button>
+              <button class="btn btn-cyan" id="tropRunBtn" type="button">Run Tropical (4,096&times;64)</button>
+            </div>
+            <div class="console" id="mgOut" style="min-height:92px;margin-top:0.55rem">Ready. Constant O(1) state stays 51,468 B regardless of sequence length T.</div>
+            <div class="stat-strip">
+              <div class="stat"><div class="stat-k">O(1) vs FP32</div><div class="stat-v ok" id="o1Ratio">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">O(1) Latency</div><div class="stat-v cy" id="o1Ms">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Trop Pruned</div><div class="stat-v" id="tropPruned">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Trop Speedup</div><div class="stat-v warn" id="tropSp">&mdash;</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-label">
+              <span>Zero-BLAS f64 One-Sided Jacobi SVD Procrustes</span>
+              <span class="badge cy" id="prBadge">r = 16, d = 64</span>
+            </div>
+            <p class="wb-desc" style="margin:0 0 0.65rem">
+              Rotates a rank-16 LoRA basis by a random orthogonal matrix <code>Q &isin; O(16)</code>, then solves
+              <code>R* = U V<sup>T</sup></code> purely in <code>f64</code> WASM with zero BLAS/LAPACK &mdash; recovering exact gauge alignment.
+            </p>
+            <div class="row">
+              <button class="btn btn-accent" id="prRunBtn" type="button">Rotate &amp; Align via Jacobi SVD</button>
+            </div>
+            <div class="console" id="prOut" style="min-height:96px;margin-top:0.55rem">Ready. Click to execute jacobi_svd_procrustes_f64 in WASM.</div>
+            <div class="stat-strip">
+              <div class="stat"><div class="stat-k">Cos Before</div><div class="stat-v warn" id="prCos0">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Cos After</div><div class="stat-v ok" id="prCos1">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">‖RᵀR−I‖F</div><div class="stat-v cy" id="prOrth">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">WASM Time</div><div class="stat-v" id="prMs">&mdash;</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Ledger: 14 Sites -->
     <section class="wb" id="ledger">
       <div class="wb-head">
-        <h2 class="wb-title">Unified 13-Site Ecosystem Ledger</h2>
-        <span class="wb-src">Wave 1 (M1&ndash;M10) &middot; Wave 2 (S1&ndash;S10) &middot; Shift-Left Active (14/14 PRs)</span>
+        <h2 class="wb-title">Unified 14-Site Ecosystem Ledger</h2>
+        <span class="wb-src">Wave 1 (M1&ndash;M10) &middot; Wave 2 (S1&ndash;S10) &middot; Wave 3 (XL v1.6 + XENO&times;SOMA)</span>
       </div>
       <div class="wb-body tbl-wrap" style="padding:0">
         <table>
           <thead><tr><th>Repository</th><th>Live Pages</th><th class="num">Key Verified Result</th><th>Milestones</th></tr></thead>
           <tbody>
             <tr><td><a href="https://github.com/bahira/xeno">bahira/xeno</a></td><td><a href="https://bahira.github.io/xeno/">/xeno/</a></td><td class="num">BF16 -33.7% &middot; asm v7 4.7 GB/s</td><td>M1, M2, M10</td></tr>
-            <tr><td><a href="https://github.com/bahira/xeno-lang">bahira/xeno-lang</a></td><td><a href="https://bahira.github.io/xeno-lang/">/xeno-lang/</a></td><td class="num">133/133 pytest &middot; 116.43 GS/s</td><td>M3, M10</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-lang">bahira/xeno-lang</a></td><td><a href="https://bahira.github.io/xeno-lang/">/xeno-lang/</a></td><td class="num">v1.6.0 &middot; 157/157 pytest &middot; 582 %zmm</td><td>M3, M10, XL16</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-osfs">bahira/xeno-osfs</a></td><td><a href="https://bahira.github.io/xeno-osfs/">/xeno-osfs/</a></td><td class="num">28/28 lazy &middot; llama.cpp PPL exact</td><td>M1, M2</td></tr>
             <tr><td><a href="https://github.com/bahira/SpearVM">bahira/SpearVM</a></td><td><a href="https://bahira.github.io/SpearVM/">/SpearVM/</a></td><td class="num">299.38 GG/s JIT (11.57&times;)</td><td>M4, M9, M10</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-browser">bahira/xeno-browser</a></td><td><a href="https://bahira.github.io/xeno-browser/">/xeno-browser/</a></td><td class="num">46/46 pytest &middot; XMVP 4.80 kbps</td><td>M6, M7, M8</td></tr>
-            <tr><td><a href="https://github.com/bahira/kernel-forge">bahira/kernel-forge</a></td><td><a href="https://bahira.github.io/kernel-forge/">/kernel-forge/</a></td><td class="num">1 152 B SO(3) PDF &middot; PSNR=&infin;</td><td>M5, S1</td></tr>
+            <tr><td><a href="https://github.com/bahira/kernel-forge">bahira/kernel-forge</a></td><td><a href="https://bahira.github.io/kernel-forge/">/kernel-forge/</a></td><td class="num">Lean 4 Bernstein &middot; 28/28 tests</td><td>M5, S1, L4</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-kernel">bahira/xeno-kernel</a></td><td><a href="https://bahira.github.io/xeno-kernel/">/xeno-kernel/</a></td><td class="num">QEMU/OVMF CI exit=3 &middot; bad=0</td><td>S8</td></tr>
             <tr><td><a href="https://github.com/bahira/Vaektor">bahira/Vaektor</a></td><td><a href="https://bahira.github.io/Vaektor/">/Vaektor/</a></td><td class="num">96.9% log() pruned &middot; 20/20 tests</td><td>S2</td></tr>
             <tr><td><a href="https://github.com/bahira/omega-inference">bahira/omega-inference</a></td><td><a href="https://bahira.github.io/omega-inference/">/omega-inference/</a></td><td class="num">99.6% saved (55.5&times;) &middot; 0 NumPy</td><td>S3</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-jepa">bahira/xeno-jepa</a></td><td><a href="https://bahira.github.io/xeno-jepa/">/xeno-jepa/</a></td><td class="num">SO(3) 3.55e-15 &middot; 97.7% rollout</td><td>S4, S5</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-video">bahira/xeno-video</a></td><td><a href="https://bahira.github.io/xeno-video/">/xeno-video/</a></td><td class="num">4.5&times; &lt; FFV1 &middot; 4B GF(2) heal</td><td>S6</td></tr>
             <tr><td><a href="https://github.com/bahira/xeno-db">bahira/xeno-db</a></td><td><a href="https://bahira.github.io/xeno-db/">/xeno-db/</a></td><td class="num">99.2% pruned &middot; test_db 17.83&times;</td><td>S7</td></tr>
-            <tr><td><a href="https://github.com/bahira/bahira.github.io">bahira/bahira.github.io</a></td><td><a href="https://bahira.github.io/">/ (this lab)</a></td><td class="num">6 live WASM modules (120 KB)</td><td>S10</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-arch">bahira/xeno-arch</a></td><td><a href="https://github.com/bahira/xeno-arch">repo (XIB-v3)</a></td><td class="num">33/33 pytest &middot; TCQ8/O(1)/HRR/FSM</td><td>XIB1-3</td></tr>
+            <tr><td><a href="https://github.com/bahira/bahira.github.io">bahira/bahira.github.io</a></td><td><a href="https://bahira.github.io/">/ (this lab)</a></td><td class="num">9 live WASM modules (127 KB)</td><td>S10, W3</td></tr>
           </tbody>
         </table>
       </div>
