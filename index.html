@@ -3,360 +3,369 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Unified 13-site Dark Silicon Observatory for all XENO repositories, M1-M10 and S1-S10 milestones.">
-  <title>XENO 13-Site Ecosystem Observatory — Wave 1 &amp; Wave 2 Synergies</title>
-  
-  <style>
-:root {
-  color-scheme: dark;
-  --bg: #060913;
-  --bg-2: #0a1020;
-  --surface: rgba(14, 21, 38, 0.82);
-  --surface-solid: #0e1526;
-  --surface-hover: #141e36;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(56, 189, 248, 0.42);
-  --text: #e6edf7;
-  --text-muted: #93a4bd;
-  --text-dim: #64748b;
-  --accent: #22d3ee;
-  --accent-2: #34d399;
-  --accent-3: #a78bfa;
-  --accent-warn: #fbbf24;
-  --accent-danger: #fb7185;
-  --glow-a: rgba(34, 211, 238, 0.14);
-  --glow-b: rgba(52, 211, 153, 0.11);
-  --glow-c: rgba(167, 139, 250, 0.11);
-  --shadow: 0 20px 60px rgba(2, 6, 23, 0.55);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-}
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f7fb;
-  --bg-2: #e9eff7;
-  --surface: rgba(255, 255, 255, 0.88);
-  --surface-solid: #ffffff;
-  --surface-hover: #f0f5fc;
-  --border: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(2, 132, 199, 0.42);
-  --text: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #64748b;
-  --accent: #0284c7;
-  --accent-2: #059669;
-  --accent-3: #7c3aed;
-  --accent-warn: #d97706;
-  --accent-danger: #e11d48;
-  --glow-a: rgba(2, 132, 199, 0.10);
-  --glow-b: rgba(5, 150, 105, 0.08);
-  --glow-c: rgba(124, 58, 237, 0.08);
-  --shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
-}
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0;
-  font-family: var(--font-sans);
-  color: var(--text);
-  background:
-    radial-gradient(900px 460px at 8% -4%, var(--glow-a), transparent 60%),
-    radial-gradient(760px 440px at 94% 6%, var(--glow-c), transparent 60%),
-    radial-gradient(840px 520px at 52% 96%, var(--glow-b), transparent 62%),
-    var(--bg);
-  background-attachment: fixed;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-code, pre, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-code { background: rgba(148, 163, 184, 0.14); padding: 0.12em 0.38em; border-radius: 5px; font-size: 0.88em; }
-pre { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.15rem; overflow-x: auto; font-size: 0.82rem; line-height: 1.5; margin: 0.75rem 0 0; }
-.topbar { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom: 1px solid var(--border); }
-.topbar-inner { max-width: 1240px; margin: 0 auto; padding: 0.56rem 1.05rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.8rem; }
-.brand { display: inline-flex; align-items: center; gap: 0.42rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); font-size: 0.92rem; white-space: nowrap; }
-.brand:hover { text-decoration: none; }
-.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent); }
-.eco-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; margin-left: auto; }
-.eco-link { font-size: 0.70rem; font-weight: 600; padding: 0.22rem 0.44rem; border-radius: 999px; color: var(--text-muted); border: 1px solid transparent; transition: all 0.16s ease; white-space: nowrap; }
-.eco-link:hover { color: var(--text); background: var(--surface-hover); border-color: var(--border); text-decoration: none; }
-.eco-link.active { color: #060913; background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; }
-[data-theme="light"] .eco-link.active { color: #ffffff; }
-.theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 0.26rem 0.56rem; font-size: 0.74rem; cursor: pointer; font-family: var(--font-sans); font-weight: 600; }
-.theme-btn:hover { border-color: var(--border-strong); }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 2.3rem 1.15rem 4rem; }
-.hero { padding: 1.7rem 0 2rem; border-bottom: 1px solid var(--border); }
-.eyebrow { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.73rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.11em; color: var(--accent); border: 1px solid var(--border-strong); background: rgba(34, 211, 238, 0.08); padding: 0.28rem 0.7rem; border-radius: 999px; margin-bottom: 1rem; }
-h1 { margin: 0; font-size: clamp(2rem, 4.3vw, 3.25rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 850; }
-.grad { background: linear-gradient(120deg, var(--accent) 0%, var(--accent-2) 48%, var(--accent-3) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero-sub { margin: 0.95rem 0 1.35rem; max-width: 68ch; color: var(--text-muted); font-size: 1.03rem; }
-.cta-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 1.1rem; }
-.btn { display: inline-flex; align-items: center; gap: 0.42rem; padding: 0.54rem 0.98rem; border-radius: 10px; font-size: 0.85rem; font-weight: 650; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease; }
-.btn:hover { transform: translateY(-1px); border-color: var(--border-strong); text-decoration: none; }
-.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #041016; border-color: transparent; }
-[data-theme="light"] .btn-primary { color: #ffffff; }
-.cmd-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.48rem 0.52rem 0.48rem 0.82rem; max-width: 100%; font-family: var(--font-mono); font-size: 0.82rem; }
-.cmd-bar span { overflow-x: auto; white-space: nowrap; color: var(--accent-2); }
-.copy-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 7px; padding: 0.26rem 0.58rem; font-size: 0.74rem; font-family: var(--font-mono); cursor: pointer; }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-top: 1.5rem; }
-.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.05rem 1.15rem; box-shadow: var(--shadow); }
-.kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); font-family: var(--font-mono); }
-.kpi-val { margin-top: 0.3rem; font-size: 1.52rem; font-weight: 800; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.kpi-val.c1 { color: var(--accent); }
-.kpi-val.c2 { color: var(--accent-2); }
-.kpi-val.c3 { color: var(--accent-3); }
-.kpi-val.cw { color: var(--accent-warn); }
-.kpi-note { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
-section { margin-top: 2.6rem; }
-h2 { margin: 0 0 0.35rem; font-size: 1.46rem; letter-spacing: -0.02em; }
-.sec-lead { margin: 0 0 1.15rem; color: var(--text-muted); font-size: 0.95rem; max-width: 72ch; }
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1rem; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.18rem 1.24rem; box-shadow: var(--shadow); }
-.card h3 { margin: 0 0 0.45rem; font-size: 1.02rem; }
-.card p { margin: 0 0 0.6rem; color: var(--text-muted); font-size: 0.9rem; }
-.pill-row { display: flex; flex-wrap: wrap; gap: 0.38rem; margin: 0.55rem 0; }
-.pill { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); background: rgba(148, 163, 184, 0.08); }
-.pill.ok { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.09); }
-.pill.info { color: var(--accent); border-color: rgba(34, 211, 238, 0.4); background: rgba(34, 211, 238, 0.09); }
-.pill.purp { color: var(--accent-3); border-color: rgba(167, 139, 250, 0.4); background: rgba(167, 139, 250, 0.09); }
-.pill.warn { color: var(--accent-warn); border-color: rgba(251, 191, 36, 0.42); background: rgba(251, 191, 36, 0.09); }
-.pill.bad { color: var(--accent-danger); border-color: rgba(251, 113, 133, 0.42); background: rgba(251, 113, 133, 0.09); }
-.tab-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.95rem; }
-.tab { border: 1px solid var(--border); background: var(--bg-2); color: var(--text-muted); border-radius: 9px; padding: 0.4rem 0.78rem; font-size: 0.81rem; font-weight: 600; font-family: var(--font-mono); cursor: pointer; }
-.tab:hover { color: var(--text); border-color: var(--border-strong); }
-.tab.active { background: rgba(34, 211, 238, 0.16); color: var(--accent); border-color: var(--border-strong); }
-.bar-list { display: flex; flex-direction: column; gap: 0.65rem; }
-.bar-row { display: grid; grid-template-columns: minmax(140px, 210px) 1fr auto; gap: 0.7rem; align-items: center; }
-.bar-name { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar-track { height: 12px; background: rgba(148, 163, 184, 0.14); border-radius: 999px; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.35s ease; }
-.bar-fill.info { background: linear-gradient(90deg, var(--accent), #60a5fa); }
-.bar-fill.purp { background: linear-gradient(90deg, var(--accent-3), var(--accent)); }
-.bar-fill.warn { background: linear-gradient(90deg, var(--accent-warn), #fb923c); }
-.bar-fill.bad { background: linear-gradient(90deg, var(--accent-danger), #f43f5e); }
-.bar-val { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; min-width: 90px; text-align: right; }
-.tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-th, td { text-align: left; padding: 0.58rem 0.7rem; border-bottom: 1px solid var(--border); }
-th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); font-family: var(--font-mono); }
-td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
-.limits { background: rgba(251, 191, 36, 0.06); border: 1px solid rgba(251, 191, 36, 0.32); border-radius: 14px; padding: 1.2rem 1.3rem; }
-.limits h3 { margin: 0 0 0.5rem; color: var(--accent-warn); font-size: 1rem; }
-.limits ul { margin: 0; padding-left: 1.2rem; color: var(--text-muted); font-size: 0.89rem; }
-.limits li { margin: 0.3rem 0; }
-.asset-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); display: block; background: var(--bg-2); }
-.slider-row { display: grid; grid-template-columns: 78px 1fr 56px; gap: 0.6rem; align-items: center; margin: 0.35rem 0; font-family: var(--font-mono); font-size: 0.8rem; }
-input[type="range"] { width: 100%; accent-color: var(--accent); }
-footer { margin-top: 3.4rem; padding-top: 1.4rem; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 0.82rem; display: flex; flex-wrap: wrap; gap: 0.8rem 1.5rem; justify-content: space-between; }
-footer a { color: var(--text-muted); }
-@media (max-width: 720px) {
-  .bar-row { grid-template-columns: 1fr auto; }
-  .bar-track { grid-column: 1 / -1; order: 3; }
-  .eco-switcher { margin-left: 0; }
-}
-</style>
+  <meta name="description" content="Live WebAssembly Silicon Observatory: XL TinyLM on XVM compressed BF16 pager, XN27 UEFI decoder, Lazarus GF(2) healer, XPv4-ADAPTIVE, Vaektor SE(3), omega-inference, and KILO-PDF — all running in-browser with zero imports.">
+  <title>XENO — Live WebAssembly Silicon Observatory</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23090a0d'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%2322c55e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top"><span class="brand-dot"></span><span>XENO Observatory</span></a>
-      <nav class="eco-switcher" aria-label="XENO 13-Site Ecosystem"><a class="eco-link active" href="https://bahira.github.io/">Hub</a><a class="eco-link" href="https://bahira.github.io/xeno/">XENO</a><a class="eco-link" href="https://bahira.github.io/xeno-lang/">XL</a><a class="eco-link" href="https://bahira.github.io/xeno-osfs/">OSFS</a><a class="eco-link" href="https://bahira.github.io/SpearVM/">SpearVM</a><a class="eco-link" href="https://bahira.github.io/xeno-browser/">Browser</a><a class="eco-link" href="https://bahira.github.io/kernel-forge/">k-forge</a><a class="eco-link" href="https://bahira.github.io/xeno-kernel/">x-kernel</a><a class="eco-link" href="https://bahira.github.io/Vaektor/">Vaektor</a><a class="eco-link" href="https://bahira.github.io/omega-inference/">omega</a><a class="eco-link" href="https://bahira.github.io/xeno-jepa/">JEPA</a><a class="eco-link" href="https://bahira.github.io/xeno-video/">Video</a><a class="eco-link" href="https://bahira.github.io/xeno-db/">DB</a></nav>
-      <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle color theme">Light</button>
+    <div class="topbar-in">
+      <a class="mark" href="#top"><span class="mark-sq"></span><span>XENO · WASM LAB</span></a>
+      <nav class="nav-jumps" aria-label="Workbenches">
+        <a href="#wb-lm">01 TinyLM</a>
+        <a href="#wb-xl">02 XL</a>
+        <a href="#wb-xpv4">03 XPv4</a>
+        <a href="#wb-kernel">04 Kernel</a>
+        <a href="#wb-se3">05 SE(3)</a>
+        <a href="#wb-pdf">06 PDF</a>
+        <a href="#ledger">13 Sites</a>
+      </nav>
+      <div class="top-right">
+        <details class="site-menu">
+          <summary>13 Sites &#9662;</summary>
+          <div class="menu-drop">
+            <a href="https://bahira.github.io/">Hub Observatory <span>live</span></a>
+            <a href="https://bahira.github.io/xeno/">xeno <span>BF16</span></a>
+            <a href="https://bahira.github.io/xeno-lang/">xeno-lang <span>XL v1.4.2</span></a>
+            <a href="https://bahira.github.io/xeno-osfs/">xeno-osfs <span>VFS</span></a>
+            <a href="https://bahira.github.io/SpearVM/">SpearVM <span>W^X JIT</span></a>
+            <a href="https://bahira.github.io/xeno-browser/">xeno-browser <span>v6.6+</span></a>
+            <a href="https://bahira.github.io/kernel-forge/">kernel-forge <span>Bernstein</span></a>
+            <a href="https://bahira.github.io/xeno-kernel/">xeno-kernel <span>UEFI</span></a>
+            <a href="https://bahira.github.io/Vaektor/">Vaektor <span>SE(3)</span></a>
+            <a href="https://bahira.github.io/omega-inference/">omega-inference <span>certs</span></a>
+            <a href="https://bahira.github.io/xeno-jepa/">xeno-jepa <span>world</span></a>
+            <a href="https://bahira.github.io/xeno-video/">xeno-video <span>lossless</span></a>
+            <a href="https://bahira.github.io/xeno-db/">xeno-db <span>OLAP</span></a>
+          </div>
+        </details>
+        <button class="ctrl-btn" id="themeBtn" type="button">Blueprint</button>
+      </div>
     </div>
   </header>
+
   <main class="wrap" id="top">
-    
-<section class="hero" style="margin-top:0">
-  <div class="eyebrow">XENO 13-Site Ecosystem Observatory &middot; Wave 1 (M1&ndash;M10) + Wave 2 (S1&ndash;S10)</div>
-  <h1>Exact-First <span class="grad">Inference, Lie Algebra, VFS &amp; Bare-Metal</span> Systems</h1>
-  <p class="hero-sub">
-    13 live zero-CDN GitHub Pages sites unifying lossless <code>BF16</code> compression, SIMD/JIT compilers, exact integer certificates,
-    <code>SE(3)</code> Lie-group kinematics, world-model rollout pruning, self-healing lossless video, columnar OLAP, and a real QEMU-booted UEFI microkernel.
-  </p>
-  <div class="cta-row">
-    <button class="btn btn-primary" id="playFanfare" type="button">Play Ecosystem Fanfare</button>
-    <a class="btn" href="#projects">Explore 13 Sites</a>
-    <a class="btn" href="#wave2">Wave 2 Synergies (S1&ndash;S10)</a>
-    <a class="btn" href="#wave1">Wave 1 Milestones (M1&ndash;M10)</a>
-  </div>
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-label">Unified Observatory</div>
-      <div class="kpi-val c2">13 Live Sites</div>
-      <div class="kpi-note">Zero external CDN &middot; Dark/Light &middot; Honest Limits</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Wave 2 Highlights (S1&ndash;S10)</div>
-      <div class="kpi-val c1">99.6% Pruned</div>
-      <div class="kpi-note">S3 <code>55.5&times;</code> &middot; S2 <code>96.9%</code> &middot; S5 <code>97.7%</code> &middot; S7 <code>99.2%</code></div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">S8 Bare-Metal UEFI CI</div>
-      <div class="kpi-val c3">EXIT 3 &middot; bad=0</div>
-      <div class="kpi-note">Rebuilt <code>kernel_xeno.efi</code> (<code>110 &mu;s/dec</code>) in QEMU/OVMF</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Wave 1 Peak (M4)</div>
-      <div class="kpi-val cw">299.38 GG/s</div>
-      <div class="kpi-note"><code>SPUR-TERNLOG</code> W^X JIT (<code>11.57&times;</code> vs C99)</div>
-    </div>
-  </div>
-</section>
+    <section class="masthead">
+      <div class="mh-kicker">
+        <span>Zero-Import Freestanding WebAssembly</span>
+        <span>&middot;</span>
+        <span id="bootTotal">Booting 6 WASM modules + XBT1 BF16 weights&hellip;</span>
+      </div>
+      <h1>Real Code. Running Live in Your Browser.</h1>
+      <p class="mh-lead">
+        No mockups, no prerecorded videos, no external CDNs. Six standalone <code>wasm32</code> binaries compiled directly from
+        <code>xeno-lang</code> (<code>xlc.py</code>), <code>xeno_core.h</code>, <code>xeno_video_lazarus.h</code>, <code>xenodb_omega.h</code>,
+        <code>Vaektor</code>, and <code>omega-inference</code> execute right here inside <strong>120 KB</strong> total payload &mdash;
+        starting with a trained Transformer running over a lossless compressed <strong>XVM</strong> BF16 container.
+      </p>
+      <div class="mh-actions">
+        <a class="btn btn-accent" href="#wb-lm">Run TinyLM in WASM</a>
+        <a class="btn btn-cyan" href="#wb-kernel">Boot XN27 Payload</a>
+        <button class="btn" id="fanfareBtn" type="button">Play Audio Fanfare</button>
+        <a class="btn" href="https://github.com/bahira/bahira.github.io">Source &amp; build_wasm.sh</a>
+      </div>
+      <div class="boot-strip" id="bootStrip">
+        <div class="led-cell" data-mod="xl_tinylm"><div class="led-top"><span class="led"></span>xl_tinylm.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xl_kernels"><div class="led-top"><span class="led"></span>xl_kernels.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xeno_xvm"><div class="led-top"><span class="led"></span>xeno_xvm.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="xpv4_olap"><div class="led-top"><span class="led"></span>xpv4_olap.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="vaektor"><div class="led-top"><span class="led"></span>vaektor.wasm</div><div class="led-meta">loading&hellip;</div></div>
+        <div class="led-cell" data-mod="omega_proof"><div class="led-top"><span class="led"></span>omega_proof.wasm</div><div class="led-meta">loading&hellip;</div></div>
+      </div>
+    </section>
 
-<section id="projects">
-  <h2>13 Connected Observatory Sites</h2>
-  <div class="tab-row">
-    <button class="tab active" type="button" data-filter="all">All (13)</button>
-    <button class="tab" type="button" data-filter="core">Core, VFS &amp; Kernel</button>
-    <button class="tab" type="button" data-filter="compute">Compilers, JIT &amp; Math</button>
-    <button class="tab" type="button" data-filter="apps">Apps, World &amp; Data</button>
-  </div>
-  <div class="grid-3" id="projGrid"></div>
-</section>
+    <!-- WORKBENCH 01: XL TinyLM + XVM Compressed BF16 Pager -->
+    <section class="wb" id="wb-lm">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">01</span> Live TinyLM on <code>XL</code> &rarr; WASM + <code>XVM</code> BF16 Pager</h2>
+        <span class="wb-src">src_wasm/tiny_obs.xl &rarr; xlc.py &rarr; xl_tinylm.wasm (9.9 KB) + tinylm_bf16.xeno (40.4 KB)</span>
+      </div>
+      <div class="wb-body">
+        <p class="wb-desc">
+          A real 2-layer decoder-only Transformer (<code>VOCAB=72, D=32, HEADS=2, FF=64, SEQ=48, 26,784 params</code>, RMSNorm + causal KV-cache attention + SwiGLU)
+          trained to loss <code>0.0205</code>, packed losslessly into 7 <code>XBT1</code> BF16 tiles (<strong>75.44%</strong> of raw 53,568 B), unpacked tile-by-tile by
+          <code>xeno_xvm.wasm</code> through a bounded sliding window, and decoded autoregressively by <code>xl_tinylm.wasm</code>.
+        </p>
+        <div class="split">
+          <div class="panel">
+            <div class="panel-label"><span>Autoregressive KV-Cache Console</span><span class="badge ok" id="lmParity">waiting</span></div>
+            <div class="row">
+              <button class="chip" type="button" data-prompt="XENO ">XENO </button>
+              <button class="chip" type="button" data-prompt="fn matvec">fn matvec</button>
+              <button class="chip" type="button" data-prompt="UEFI kernel:">UEFI kernel:</button>
+              <button class="chip" type="button" data-prompt="SE(3) exp">SE(3) exp</button>
+              <button class="chip" type="button" data-prompt="SpearVM ">SpearVM </button>
+              <button class="chip" type="button" data-prompt="KILO-PDF ">KILO-PDF </button>
+            </div>
+            <div class="row">
+              <input id="lmPrompt" type="text" value="XENO " style="flex:1;min-width:180px" aria-label="TinyLM prompt">
+              <button class="btn btn-accent" id="lmRun" type="button">Generate</button>
+              <button class="btn" id="lmStop" type="button" disabled>Stop</button>
+            </div>
+            <div class="slider-grid">
+              <label class="sl"><span>Temp</span><input id="lmTemp" type="range" min="0" max="1.2" step="0.05" value="0.0"><span id="lmTempV">0.00</span></label>
+              <label class="sl"><span>Tokens</span><input id="lmMax" type="range" min="8" max="42" step="1" value="36"><span id="lmMaxV">36</span></label>
+              <label class="sl"><span>XVM Win</span><select id="lmWin"><option value="2">2 tiles (16 KiB)</option><option value="4" selected>4 tiles (32 KiB)</option><option value="7">7 tiles (Eager)</option></select></label>
+            </div>
+            <div class="console" id="lmOut"><span class="tok-prompt">Ready. Click Generate to infer via xl_tinylm.wasm.</span></div>
+            <div class="stat-strip">
+              <div class="stat"><div class="stat-k">Throughput</div><div class="stat-v ok" id="lmTps">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Latency</div><div class="stat-v cy" id="lmMs">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">XBT1 Ratio</div><div class="stat-v" id="lmRatio">75.44%</div></div>
+              <div class="stat"><div class="stat-k">Faults/Hits</div><div class="stat-v warn" id="lmPager">&mdash;</div></div>
+            </div>
+          </div>
 
-<section id="wave2">
-  <h2>Wave 2 &middot; Cross-Ecosystem Synergies (<code>S1</code>&ndash;<code>S10</code>)</h2>
-  <div class="card tbl-wrap">
-    <table>
-      <thead><tr><th>ID</th><th>Synergy</th><th>Repo(s)</th><th>Verified Measured Result</th></tr></thead>
-      <tbody>
-        <tr><td class="mono">S1</td><td><strong>VAEKTOR-CERTIFIED</strong></td><td><code>kernel-forge</code></td><td class="num"><code>1 152 B</code> SO(3) PDF (<code>PSNR=&infin;</code>), <code>inv_j@1e-2=3.307e-13</code></td></tr>
-        <tr><td class="mono">S2</td><td><strong>VAEKTOR-OMEGA</strong></td><td><code>Vaektor</code></td><td class="num"><code>96.9%</code> <code>log()</code> pruned (32/1 024), 0 misses, 20/20 tests</td></tr>
-        <tr><td class="mono">S3</td><td><strong>OMEGA-XPV4-ROUTER</strong></td><td><code>omega-inference</code></td><td class="num"><code>99.6%</code> saved (<strong>55.5&times;</strong>), zero NumPy, 27/27 tests</td></tr>
-        <tr><td class="mono">S4</td><td><strong>JEPA-VAEKTOR-LIE</strong></td><td><code>xeno-jepa</code></td><td class="num">Block-SO(3) drift <code>3.55e-15</code> f64 / <code>1.91e-06</code> f32</td></tr>
-        <tr><td class="mono">S5</td><td><strong>JEPA-OMEGA-ROLLOUT</strong></td><td><code>xeno-jepa</code></td><td class="num"><code>97.7%</code> rollout steps saved (48/2 048), exact top-3</td></tr>
-        <tr><td class="mono">S6</td><td><strong>XENO-VIDEO-LAZARUS</strong></td><td><code>xeno-video</code></td><td class="num">4-byte GF(2) heal <code>2.01&ndash;3.92 ms</code>, <code>memcmp=0</code>, ASan OK</td></tr>
-        <tr><td class="mono">S7</td><td><strong>XENO-DB-OMEGA-OLAP</strong></td><td><code>xeno-db</code></td><td class="num"><code>99.2%</code> pruned (<strong>5.3&times;</strong>), <code>test_db 17.83&times;</code>, CRC reject</td></tr>
-        <tr><td class="mono">S8</td><td><strong>UEFI REBUILD + QEMU CI</strong></td><td><code>xeno-kernel</code></td><td class="num"><code>1 315 620 B</code> EFI, <code>exit=3</code>, <code>bad=0</code>, <code>110 &mu;s/dec</code></td></tr>
-        <tr><td class="mono">S9</td><td><strong>PROFILE PORTFOLIO</strong></td><td><code>bahira/bahira</code></td><td class="num">Unified Wave 1 + Wave 2 live showcase</td></tr>
-        <tr><td class="mono">S10</td><td><strong>13-SITE OBSERVATORY</strong></td><td><code>bahira.github.io</code></td><td class="num">All 13 sites live HTTP 200 + homepages synced</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+          <div style="display:flex;flex-direction:column;gap:0.9rem">
+            <div class="panel">
+              <div class="panel-label"><span>Top-8 Next-Token Softmax Spectrum</span><span class="mono" id="lmStepLabel">step &mdash;</span></div>
+              <div class="bars" id="lmBars"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-label">
+                <span>XVM Sliding-Window Tile Map (7 BF16 Tiles)</span>
+                <button class="chip" id="xvmVerifyBtn" type="button">Verify CRC32C Round-Trip</button>
+              </div>
+              <div class="tile-strip" id="xvmTiles"></div>
+              <div style="margin-top:0.55rem;font-family:var(--mono);font-size:11px;color:var(--fg-dim)" id="xvmCrcLine">
+                40,410 B compressed &rarr; 53,568 B raw BF16 &middot; ring policy: FIFO
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-<section id="wave1">
-  <h2>Wave 1 &middot; Weird-Silicon Clean-Room Milestones (<code>M1</code>&ndash;<code>M10</code>)</h2>
-  <div class="card tbl-wrap">
-    <table>
-      <thead><tr><th>ID</th><th>Name</th><th>Repo</th><th>Verified Result</th></tr></thead>
-      <tbody>
-        <tr><td class="mono">M1</td><td><strong>XENO-PTE</strong></td><td><code>xeno</code>, <code>xeno-osfs</code></td><td class="num">313.6&ndash;402.3 &mu;s (9.6&times;&ndash;15.7&times;), 0 kB dirty</td></tr>
-        <tr><td class="mono">M2</td><td><strong>XENO-LAZARUS</strong></td><td><code>xeno</code>, <code>xeno-osfs</code></td><td class="num">7.05&ndash;8.11 ms / 16 MiB, MITM 2.98 ms</td></tr>
-        <tr><td class="mono">M3</td><td><strong>XL-TERNLOG</strong></td><td><code>xeno-lang</code></td><td class="num">116.43 GS/s (1.74&times;), CUDA <code>lop3</code>, WGSL</td></tr>
-        <tr><td class="mono">M4</td><td><strong>SPUR-TERNLOG JIT</strong></td><td><code>SpearVM</code></td><td class="num">299.38 GG/s (11.57&times; vs C99), 0 B weights</td></tr>
-        <tr><td class="mono">M5</td><td><strong>KILO-PDF</strong></td><td><code>kernel-forge</code></td><td class="num">1 134 B PDF, 2D PSNR=&infin;, 20/20 PASS</td></tr>
-        <tr><td class="mono">M6</td><td><strong>XENO-PDF-SHIELD</strong></td><td><code>xeno-browser</code></td><td class="num">Live-wired, blocks /JS &amp; hex escapes</td></tr>
-        <tr><td class="mono">M7</td><td><strong>XENO-GSUB-SHIELD</strong></td><td><code>xeno-browser</code></td><td class="num">920 B .otf, LT4+LT6, 76 920 urls/s</td></tr>
-        <tr><td class="mono">M8</td><td><strong>XMVP + H264-CNN</strong></td><td><code>xeno-browser</code></td><td class="num">4.80 kbps 720p, 5 694 FPS, 0.78 ms conv3x3</td></tr>
-        <tr><td class="mono">M9</td><td><strong>SPUR-KAN</strong></td><td><code>SpearVM</code></td><td class="num">285.9 Mpts/s (59 dB) / 125.5 (121.3 dB)</td></tr>
-        <tr><td class="mono">M10</td><td><strong>XPv4-ADAPTIVE</strong></td><td><code>xeno</code>, <code>xeno-lang</code>, <code>SpearVM</code></td><td class="num">Needles 20.5&ndash;43&times;; dense 0.84&ndash;0.96&times;</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+    <!-- WORKBENCH 02: XL Compiled Kernels (ternlog + html_shield) -->
+    <section class="wb" id="wb-xl">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">02</span> Live <code>XL</code> Compiled Kernels (<code>ternlog</code> &amp; <code>html_shield</code>)</h2>
+        <span class="wb-src">src_wasm/xl_kernels_obs.xl &rarr; xlc.py &rarr; xl_kernels.wasm (2.0 KB)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split-eq">
+          <div class="panel">
+            <div class="panel-label"><span>M3 · ternlog_u32 (256/256 imm8 in WASM)</span><span class="badge cy" id="tlImmBadge">imm8 = 0x96</span></div>
+            <div class="row">
+              <button class="chip active" type="button" data-imm="150">0x96 XOR3</button>
+              <button class="chip" type="button" data-imm="232">0xE8 MAJ3</button>
+              <button class="chip" type="button" data-imm="202">0xCA MUX</button>
+              <button class="chip" type="button" data-imm="128">0x80 AND3</button>
+              <button class="chip" type="button" data-imm="254">0xFE OR3</button>
+            </div>
+            <div class="tt-grid" id="tlGrid"></div>
+            <div class="row" style="margin-top:0.5rem">
+              <button class="btn btn-cyan" id="tlBenchBtn" type="button">Run WASM Benchmark (256&times;2,000)</button>
+              <span class="mono" style="font-size:11.5px;color:var(--phos)" id="tlBenchOut">&mdash;</span>
+            </div>
+            <pre id="tlCode">vpternlogd zmm0, zmm1, zmm2, 0x96   ; x86 AVX-512
+lop3.b32   d, a, b, c, 0x96;        ; CUDA sm_50+
+xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
+          </div>
+          <div class="panel">
+            <div class="panel-label"><span>M7 · xl_html_shield_scan_mask (Live Keystroke)</span><span class="badge ok" id="hsBadge">&mdash;</span></div>
+            <textarea id="hsInput" rows="4" aria-label="Raw HTML input">&lt;div class="ad-banner"&gt;&lt;script&gt;track()&lt;/script&gt;&lt;b&gt;XENO&lt;/b&gt; strips HTML tags in &lt;em&gt;real WASM&lt;/em&gt;.&lt;/div&gt;</textarea>
+            <div class="panel-label" style="margin-top:0.65rem"><span>Filtered Output Bytes</span><span class="mono" id="hsStats">&mdash;</span></div>
+            <div class="console" id="hsOut" style="min-height:60px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-<section id="limits">
-  <div class="limits">
-    <h3>Ecosystem Honest Limits</h3>
-    <ul>
-      <li>All negative/flat controls stay published: e.g. <code>Vaektor</code> uniform <code>0%</code> pruned &amp; <code>UNLICENSED</code>, <code>omega-inference</code> loose uniform <code>0%</code>, <code>xeno-lang</code> fair <code>silu 0.89&times;</code>, <code>xeno-osfs</code> <code>NT=1 -42.4%</code>, <code>xeno-db</code> WSL 2-core variance.</li>
-      <li>Local benchmarks ran on a 4-vCPU Xeon @ 2.00 GHz (AVX2/AVX-512F, no VNNI, no local GPU).</li>
-      <li>Strict clean-room engineering: zero code, tables, or binaries copied from <code>MITNC-1.0</code> sources.</li>
-    </ul>
-  </div>
-</section>
+    <!-- WORKBENCH 03: XPv4-ADAPTIVE + XENO-DB + omega-inference -->
+    <section class="wb" id="wb-xpv4">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">03</span> Live <code>XPv4-ADAPTIVE</code> + <code>XENO-DB</code> + <code>omega-inference</code></h2>
+        <span class="wb-src">xpv4_olap.wasm (5.2 KB, ABI 0x00040101u) + omega_proof.wasm (640 B, unmodified)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split">
+          <div class="panel">
+            <div class="panel-label"><span>2D Super-Page Pruning Matrix (Live WASM Race)</span><span class="badge ok" id="olapBadge">ready</span></div>
+            <div class="row">
+              <select id="olapDist" aria-label="Distribution">
+                <option value="needles">Clustered Needles (2 hot tiles)</option>
+                <option value="gauss">Gaussian Dense</option>
+                <option value="uniform">Uniform Dense</option>
+              </select>
+              <select id="olapSize" aria-label="Rows">
+                <option value="4096">4,096 rows (64 tiles)</option>
+                <option value="16384" selected>16,384 rows (256 tiles)</option>
+              </select>
+              <select id="olapK" aria-label="Top-K">
+                <option value="5" selected>K = 5</option>
+                <option value="16">K = 16</option>
+              </select>
+              <button class="btn btn-accent" id="olapRun" type="button">Run WASM Race</button>
+            </div>
+            <canvas class="inst" id="olapCanvas" width="512" height="148"></canvas>
+            <div class="stat-strip">
+              <div class="stat"><div class="stat-k">Tiles Pruned</div><div class="stat-v ok" id="olapPruned">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Adaptive WASM</div><div class="stat-v cy" id="olapFastMs">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Brute WASM</div><div class="stat-v warn" id="olapBruteMs">&mdash;</div></div>
+              <div class="stat"><div class="stat-k">Recall Check</div><div class="stat-v ok" id="olapExact">&mdash;</div></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-label"><span><code>omega-inference</code> · proof.wasm (640 B) <code>cdf_cert</code></span><span class="badge cy" id="omBadge">&mdash;</span></div>
+            <p style="margin:0 0 0.65rem;font-size:12.5px;color:var(--fg-muted)">
+              Certifies in exact 64-bit integer arithmetic whether draw <code>u / M</code> provably selects token <code>j</code> under weight envelopes <code>[l_i, h_i]</code>.
+            </p>
+            <div class="slider-grid">
+              <label class="sl"><span>Token j</span><select id="omJ"><option value="0">0 ([1, 2])</option><option value="1">1 ([2, 3])</option><option value="2" selected>2 ([5, 6])</option></select></label>
+              <label class="sl"><span>u / 10</span><input id="omU" type="range" min="0" max="9" step="1" value="8"><span id="omUV">8</span></label>
+            </div>
+            <div class="console" id="omOut" style="min-height:92px;font-size:12px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKBENCH 04: xeno-kernel XN27 + XENO-LAZARUS GF(2) -->
+    <section class="wb" id="wb-kernel">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">04</span> Live <code>xeno-kernel</code> <code>XN27</code> Decoder + <code>XENO-LAZARUS</code> GF(2)</h2>
+        <span class="wb-src">xeno_xvm.wasm (xeno_core.h + xeno_video_lazarus.h) + real payload.xn27 (120 B)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split-eq">
+          <div class="panel">
+            <div class="panel-label"><span>Bare-Metal UEFI <code>payload.xn27</code> &rarr; <code>payload.txt</code></span><span class="badge ok" id="xnBadge">ready</span></div>
+            <div class="row">
+              <button class="btn btn-accent" id="xnRun" type="button">Boot &amp; Decode payload.xn27</button>
+              <span class="mono" style="font-size:11px;color:var(--fg-dim)">120 B compressed &rarr; 1,780 B</span>
+            </div>
+            <div class="console" id="xnConsole" style="min-height:155px;font-size:11.8px">Click "Boot &amp; Decode payload.xn27" to run real xeno_decompress_auto() in WASM.</div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-label"><span>4 KiB CRC32C Tile Corruptor (Live GF(2) Repair)</span><span class="badge ok" id="lzBadge">INTACT</span></div>
+            <p style="margin:0 0 0.45rem;font-size:12px;color:var(--fg-muted)">Click up to <strong>4 bytes</strong> to XOR-corrupt them inside WASM linear memory, then run <code>xvl_heal_at()</code>. Try 5+ bytes to observe the exact bound.</p>
+            <div class="hex-grid" id="lzGrid"></div>
+            <div class="row">
+              <button class="btn btn-cyan" id="lzHealBtn" type="button">GF(2) Self-Heal in WASM</button>
+              <button class="btn btn-amber" id="lzBurstBtn" type="button">4-Byte Burst</button>
+              <button class="btn" id="lzResetBtn" type="button">Reset</button>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--fg-muted)" id="lzStatus">&mdash;</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKBENCH 05: VÆKTOR SE(3) Lie Algebra (unmodified vaektor.wasm) -->
+    <section class="wb" id="wb-se3">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">05</span> Live <code>V&AElig;KTOR</code> SE(3) Lie Algebra &amp; 6&times;6 Left Jacobian</h2>
+        <span class="wb-src">wasm/vaektor.wasm (8.6 KB unmodified release binary)</span>
+      </div>
+      <div class="wb-body">
+        <div class="split">
+          <div class="panel">
+            <div class="panel-label"><span>3D Rigid-Body Frame (driven by vaektor_se3_exp)</span><span class="badge ok" id="vkErrBadge">rt &mdash;</span></div>
+            <canvas class="inst" id="vkCanvas" width="480" height="270"></canvas>
+            <div class="slider-grid" style="margin-top:0.75rem">
+              <label class="sl"><span>&phi;x rad</span><input id="vk_rx" type="range" min="-3.14" max="3.14" step="0.02" value="0.45"><span id="vk_rx_v">0.45</span></label>
+              <label class="sl"><span>&phi;y rad</span><input id="vk_ry" type="range" min="-3.14" max="3.14" step="0.02" value="0.78"><span id="vk_ry_v">0.78</span></label>
+              <label class="sl"><span>&phi;z rad</span><input id="vk_rz" type="range" min="-3.14" max="3.14" step="0.02" value="-0.32"><span id="vk_rz_v">-0.32</span></label>
+              <label class="sl"><span>&rho;x m</span><input id="vk_tx" type="range" min="-1.1" max="1.1" step="0.04" value="0.16"><span id="vk_tx_v">0.16</span></label>
+              <label class="sl"><span>&rho;y m</span><input id="vk_ty" type="range" min="-1.1" max="1.1" step="0.04" value="0.00"><span id="vk_ty_v">0.00</span></label>
+              <label class="sl"><span>&rho;z m</span><input id="vk_tz" type="range" min="-1.1" max="1.1" step="0.04" value="0.00"><span id="vk_tz_v">0.00</span></label>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-label"><span>Live 6&times;6 Left Jacobian <code>J_l(&xi;)</code></span><span class="mono" id="vkJacErr">&mdash;</span></div>
+            <div class="jac-grid" id="vkJac"></div>
+            <pre id="vkPose" style="margin-top:0.7rem"></pre>
+            <div class="row" style="margin-top:0.65rem;margin-bottom:0">
+              <button class="btn btn-cyan" id="vkBenchBtn" type="button">Batch Bench (16,384 poses)</button>
+              <span class="mono" style="font-size:11.5px;color:var(--phos)" id="vkBenchOut">&mdash;</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKBENCH 06: KILO-PDF /FunctionType 4 VM + Real PDF Download -->
+    <section class="wb" id="wb-pdf">
+      <div class="wb-head">
+        <h2 class="wb-title"><span class="wb-num">06</span> Live <code>kernel-forge</code> <code>KILO-PDF</code> <code>/FunctionType 4</code> VM</h2>
+        <span class="wb-src">ISO 32000-1 PostScript Calculator &middot; 0 /JS &middot; 0 /Image &middot; downloadable real .pdf</span>
+      </div>
+      <div class="wb-body">
+        <div class="split-eq">
+          <div class="panel">
+            <div class="panel-label"><span>256&times;256 Live Stack-VM Shader Output</span><span class="badge ok" id="pdfStackBadge">depth &le; 10</span></div>
+            <div class="row">
+              <button class="chip active" type="button" data-sh="so3">S1 SO(3) Manifold</button>
+              <button class="chip" type="button" data-sh="erf">M5 erf Radial</button>
+              <button class="chip" type="button" data-sh="gauss">exp(-x&sup2;)&middot;erf(x/2)</button>
+            </div>
+            <canvas class="inst" id="pdfCanvas" width="256" height="256"></canvas>
+          </div>
+          <div class="panel">
+            <div class="panel-label"><span>Emitted PostScript Stream &amp; Bernstein Bound</span><span class="badge cy" id="pdfSizeBadge">1,152 B</span></div>
+            <pre id="pdfStream" style="min-height:175px"></pre>
+            <div class="row" style="margin-top:0.85rem">
+              <button class="btn btn-accent" id="pdfDlBtn" type="button">Download Real .pdf (0 /JS, 0 /Image)</button>
+            </div>
+            <p class="mono" style="margin:0;font-size:11px;color:var(--fg-dim)" id="pdfCertInfo"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Ledger: 13 Sites -->
+    <section class="wb" id="ledger">
+      <div class="wb-head">
+        <h2 class="wb-title">Unified 13-Site Ecosystem Ledger</h2>
+        <span class="wb-src">Wave 1 (M1&ndash;M10) &middot; Wave 2 (S1&ndash;S10) &middot; Shift-Left Active (14/14 PRs)</span>
+      </div>
+      <div class="wb-body tbl-wrap" style="padding:0">
+        <table>
+          <thead><tr><th>Repository</th><th>Live Pages</th><th class="num">Key Verified Result</th><th>Milestones</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://github.com/bahira/xeno">bahira/xeno</a></td><td><a href="https://bahira.github.io/xeno/">/xeno/</a></td><td class="num">BF16 -33.7% &middot; asm v7 4.7 GB/s</td><td>M1, M2, M10</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-lang">bahira/xeno-lang</a></td><td><a href="https://bahira.github.io/xeno-lang/">/xeno-lang/</a></td><td class="num">133/133 pytest &middot; 116.43 GS/s</td><td>M3, M10</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-osfs">bahira/xeno-osfs</a></td><td><a href="https://bahira.github.io/xeno-osfs/">/xeno-osfs/</a></td><td class="num">28/28 lazy &middot; llama.cpp PPL exact</td><td>M1, M2</td></tr>
+            <tr><td><a href="https://github.com/bahira/SpearVM">bahira/SpearVM</a></td><td><a href="https://bahira.github.io/SpearVM/">/SpearVM/</a></td><td class="num">299.38 GG/s JIT (11.57&times;)</td><td>M4, M9, M10</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-browser">bahira/xeno-browser</a></td><td><a href="https://bahira.github.io/xeno-browser/">/xeno-browser/</a></td><td class="num">46/46 pytest &middot; XMVP 4.80 kbps</td><td>M6, M7, M8</td></tr>
+            <tr><td><a href="https://github.com/bahira/kernel-forge">bahira/kernel-forge</a></td><td><a href="https://bahira.github.io/kernel-forge/">/kernel-forge/</a></td><td class="num">1 152 B SO(3) PDF &middot; PSNR=&infin;</td><td>M5, S1</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-kernel">bahira/xeno-kernel</a></td><td><a href="https://bahira.github.io/xeno-kernel/">/xeno-kernel/</a></td><td class="num">QEMU/OVMF CI exit=3 &middot; bad=0</td><td>S8</td></tr>
+            <tr><td><a href="https://github.com/bahira/Vaektor">bahira/Vaektor</a></td><td><a href="https://bahira.github.io/Vaektor/">/Vaektor/</a></td><td class="num">96.9% log() pruned &middot; 20/20 tests</td><td>S2</td></tr>
+            <tr><td><a href="https://github.com/bahira/omega-inference">bahira/omega-inference</a></td><td><a href="https://bahira.github.io/omega-inference/">/omega-inference/</a></td><td class="num">99.6% saved (55.5&times;) &middot; 0 NumPy</td><td>S3</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-jepa">bahira/xeno-jepa</a></td><td><a href="https://bahira.github.io/xeno-jepa/">/xeno-jepa/</a></td><td class="num">SO(3) 3.55e-15 &middot; 97.7% rollout</td><td>S4, S5</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-video">bahira/xeno-video</a></td><td><a href="https://bahira.github.io/xeno-video/">/xeno-video/</a></td><td class="num">4.5&times; &lt; FFV1 &middot; 4B GF(2) heal</td><td>S6</td></tr>
+            <tr><td><a href="https://github.com/bahira/xeno-db">bahira/xeno-db</a></td><td><a href="https://bahira.github.io/xeno-db/">/xeno-db/</a></td><td class="num">99.2% pruned &middot; test_db 17.83&times;</td><td>S7</td></tr>
+            <tr><td><a href="https://github.com/bahira/bahira.github.io">bahira/bahira.github.io</a></td><td><a href="https://bahira.github.io/">/ (this lab)</a></td><td class="num">6 live WASM modules (120 KB)</td><td>S10</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="limits-box">
+      <h3>Honest Limits</h3>
+      <ul>
+        <li><strong>TinyLM scope:</strong> <code>xl_tinylm.wasm</code> is a real 26,784-parameter character Transformer compiled by <code>xlc.py</code> and trained on 14 domain-authentic sentences (~750 bytes) to demonstrate authentic end-to-end XL &rarr; XBT1 &rarr; XVM &rarr; WASM inference in 120 KB &mdash; not a general-purpose LLM.</li>
+        <li><strong>WASM vs native SIMD:</strong> In-browser <code>wasm32</code> runs scalar code without AVX-512/CUDA; native throughput figures (e.g. <code>4.7 GB/s asm v7</code>, <code>299.38 GG/s SPUR-TERNLOG</code>) come from our x86-64 / CI logs linked in each repo.</li>
+        <li><strong>Lazarus GF(2) bound:</strong> <code>xvl_heal_at()</code> needs known byte offsets and uniquely repairs up to 4 corrupted bytes per 32-bit CRC32C header.</li>
+        <li><strong>Uniform dense control:</strong> On unstructured uniform data, <code>XPv4</code> / <code>XENO-DB</code> branch-and-bound prunes ~0% and falls back to exact scan.</li>
+        <li><strong>Licenses:</strong> Core XENO repos are MIT / Apache-2.0; <code>bahira/Vaektor</code> remains <code>UNLICENSED</code>. Strict clean-room (zero <code>MITNC-1.0</code> code copied).</li>
+      </ul>
+    </div>
 
     <footer>
-      <div><strong>XENO Observatory</strong> &middot; Updated <code>2026-12-21</code> &middot; Zero-CDN Dark Silicon Observatory &middot; MIT License</div>
+      <div>XENO Live WebAssembly Silicon Observatory &middot; Updated <code>2026-12-21</code> &middot; Zero external CDN</div>
       <div>
-        <a href="https://github.com/bahira/bahira.github.io">Source on GitHub</a>
-        &middot; <a href="https://bahira.github.io/">13-Site Hub</a>
-        &middot; <a href="https://ko-fi.com/bahira">Ko-fi</a>
-        &middot; Clean-room implementations (zero <code>MITNC-1.0</code> code copied)
+        <a href="https://github.com/bahira">github.com/bahira</a> &middot;
+        <a href="https://github.com/bahira/.github">Shift-Left Engine</a> &middot;
+        <a href="https://ko-fi.com/bahira">Ko-fi</a>
       </div>
     </footer>
   </main>
-  <script>
-(function() {
-  const key = 'xeno_dso_theme';
-  const saved = localStorage.getItem(key);
-  if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
-  const tbtn = document.getElementById('themeToggle');
-  if (tbtn) {
-    const sync = () => { tbtn.textContent = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light' ? 'Dark' : 'Light'; };
-    sync();
-    tbtn.addEventListener('click', () => {
-      const nxt = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light' ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', nxt);
-      localStorage.setItem(key, nxt);
-      sync();
-    });
-  }
-  document.querySelectorAll('[data-copy]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const txt = btn.getAttribute('data-copy');
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
-      const old = btn.textContent;
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = old; }, 1200);
-    });
-  });
-})();
-
-(function() {
-  const PROJS = [
-    {cat:'core', name:'bahira/xeno', page:'https://bahira.github.io/xeno/', repo:'https://github.com/bahira/xeno', tag:'M1 · M2 · M10', desc:'Lossless BF16 codec (-33.7%), XENO-PTE, XENO-LAZARUS, XPv4-ADAPTIVE, CUDA sm_75+.'},
-    {cat:'core', name:'bahira/xeno-osfs', page:'https://bahira.github.io/xeno-osfs/', repo:'https://github.com/bahira/xeno-osfs', tag:'28/28 Lazy', desc:'Transparent LD_PRELOAD / Win32 IAT compressed VFS, 4.7 GB/s asm v7.'},
-    {cat:'compute', name:'bahira/xeno-lang', page:'https://bahira.github.io/xeno-lang/', repo:'https://github.com/bahira/xeno-lang', tag:'M3 · 133/133', desc:'XL v1.4.2 AI compiler, XL-TERNLOG (116.43 GS/s), fair bench 1.36× geomean.'},
-    {cat:'compute', name:'bahira/SpearVM', page:'https://bahira.github.io/SpearVM/', repo:'https://github.com/bahira/SpearVM', tag:'M4 · M9', desc:'SPUR-TERNLOG W^X JIT (299.38 GG/s), SPUR-64 (309 Mips), SPUR-KAN (285.9 Mpts/s).'},
-    {cat:'apps', name:'bahira/xeno-browser', page:'https://bahira.github.io/xeno-browser/', repo:'https://github.com/bahira/xeno-browser', tag:'M6 · M7 · M8', desc:'Auto-hybrid browser, 46/46 pytest, live PDF-SHIELD, GSUB-SHIELD, XMVP 4.80 kbps.'},
-    {cat:'compute', name:'bahira/kernel-forge', page:'https://bahira.github.io/kernel-forge/', repo:'https://github.com/bahira/kernel-forge', tag:'M5 · S1', desc:'Exact Bernstein hulls, KILO-PDF 1 134 B, S1 SO(3) shader 1 152 B (PSNR=∞).'},
-    {cat:'core', name:'bahira/xeno-kernel', page:'https://bahira.github.io/xeno-kernel/', repo:'https://github.com/bahira/xeno-kernel', tag:'S8 QEMU CI', desc:'Rebuilt UEFI x86-64 EFI (1 315 620 B), verified QEMU/OVMF exit=3, bad=0.'},
-    {cat:'compute', name:'bahira/Vaektor', page:'https://bahira.github.io/Vaektor/', repo:'https://github.com/bahira/Vaektor', tag:'S2 · SE(3)', desc:'Float64 SE(3) exp/log/6×6 Jacobian (JS/C99/WASM) + S2 96.9%-pruned search.'},
-    {cat:'compute', name:'bahira/omega-inference', page:'https://bahira.github.io/omega-inference/', repo:'https://github.com/bahira/omega-inference', tag:'S3 · 55.5×', desc:'Exact integer decision certificates + zero-numpy super-page top-k router.'},
-    {cat:'apps', name:'bahira/xeno-jepa', page:'https://bahira.github.io/xeno-jepa/', repo:'https://github.com/bahira/xeno-jepa', tag:'S4 · S5', desc:'BF16 world-model memory (99.61% pruned), block-SO(3) Lie + 97.7% rollout pruning.'},
-    {cat:'apps', name:'bahira/xeno-video', page:'https://bahira.github.io/xeno-video/', repo:'https://github.com/bahira/xeno-video', tag:'S6 · PSNR=∞', desc:'Lossless screen codec (4.5× smaller than FFV1) + GF(2) CRC32C 4-byte heal.'},
-    {cat:'apps', name:'bahira/xeno-db', page:'https://bahira.github.io/xeno-db/', repo:'https://github.com/bahira/xeno-db', tag:'S7 · 17.8×', desc:'Compressed columnar OLAP, min/max pushdown + certified exact TOP-K + CRC32C.'},
-    {cat:'apps', name:'bahira/bahira.github.io', page:'https://bahira.github.io/', repo:'https://github.com/bahira/bahira.github.io', tag:'S10 Hub', desc:'Central 13-site Dark Silicon Observatory with Wave 1 & Wave 2 fanfare.'},
-  ];
-  const grid = document.getElementById('projGrid');
-  function render(f) {
-    const list = f === 'all' ? PROJS : PROJS.filter(p => p.cat === f);
-    grid.innerHTML = list.map(p => `<div class="card"><div class="pill-row" style="margin-top:0"><span class="pill ok">${p.tag}</span></div><h3>${p.name}</h3><p>${p.desc}</p><div class="cta-row" style="margin-bottom:0"><a class="btn btn-primary" style="padding:0.36rem 0.68rem;font-size:0.76rem" href="${p.page}">Live Page</a><a class="btn" style="padding:0.36rem 0.68rem;font-size:0.76rem" href="${p.repo}">Repo</a></div></div>`).join('');
-  }
-  document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); render(btn.getAttribute('data-filter'));
-  }));
-  render('all');
-
-  const fBtn = document.getElementById('playFanfare');
-  fBtn.addEventListener('click', () => {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 987.77, 1046.50];
-      const times = [0.00, 0.10, 0.20, 0.30, 0.42, 0.54, 0.66, 0.80];
-      const durs  = [0.22, 0.22, 0.22, 0.28, 0.28, 0.30, 0.32, 0.95];
-      notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator(), g = ctx.createGain(), flt = ctx.createBiquadFilter();
-        osc.type = i >= 5 ? 'sawtooth' : 'triangle'; osc.frequency.value = freq;
-        flt.type = 'lowpass'; flt.frequency.value = 2800;
-        const t0 = ctx.currentTime + times[i];
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.11, t0 + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + durs[i]);
-        osc.connect(flt); flt.connect(g); g.connect(ctx.destination);
-        osc.start(t0); osc.stop(t0 + durs[i] + 0.05);
-      });
-      const old = fBtn.textContent; fBtn.textContent = 'Fanfare Playing!';
-      setTimeout(() => { fBtn.textContent = old; }, 1750);
-    } catch (e) { fBtn.textContent = 'Audio Unavailable'; }
-  });
-})();
-</script>
+  <script src="app.js"></script>
 </body>
 </html>

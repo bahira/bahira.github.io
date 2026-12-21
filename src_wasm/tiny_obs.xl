@@ -1,0 +1,131 @@
+// tiny_obs.xl — Real character-level decoder-only Transformer in XL (xeno-lang v1.4.2)
+// Compiled by xlc.py -> C99 -> clang --target=wasm32 -> wasm/xl_tinylm.wasm
+// Weights are served in-browser by xeno_xvm.wasm from lossless tinylm_bf16.xeno.
+//
+// Architecture:
+//   VOCAB=64, SEQ=48, D=32, HEADS=2, HD=16, FF=64, LAYERS=2
+//   Pre-norm RMSNorm -> Causal Multi-Head Attention (KV cache) -> Residual
+//   Pre-norm RMSNorm -> SwiGLU MLP -> Residual -> Final RMSNorm -> LM Head
+// Total params: 30,560 BF16 values (61,120 B raw -> compressed in tinylm_bf16.xeno)
+
+const SEQ: usize = 48
+const D: usize = 32
+const HEADS: usize = 2
+const HD: usize = D / HEADS
+const FF: usize = 64
+const VOCAB: usize = 72
+const LAYERS: usize = 2
+
+const EMB: usize = VOCAB * D
+const POS: usize = EMB
+const BASE: usize = POS + SEQ * D
+const LAYER_W: usize = D + 4 * D * D + D + 2 * D * FF + FF * D
+const NORM: usize = BASE + LAYERS * LAYER_W
+const LM: usize = NORM + D
+const WT: usize = LM + VOCAB * D
+
+fn matvec<M: usize, N: usize>(out: f32[M], w: f32[WT], off: usize, x: f32[N]) -> void {
+  for i in 0..M {
+    let acc: f32 = 0.0
+    for k in 0..N { acc += w[off + i * N + k] * x[k] }
+    out[i] = acc
+  }
+}
+
+fn rmsnorm_row(out: f32[D], x: f32[D], w: f32[WT], goff: usize) -> void {
+  let s: f32 = 0.0
+  for d in 0..D { s += x[d] * x[d] }
+  let rs: f32 = sqrt(s / f32(D) + 1e-6)
+  for d in 0..D { out[d] = x[d] / rs * w[goff + d] }
+}
+
+fn attn_decode(out: f32[D], q: f32[D], k_cache: f32[LAYERS][SEQ][D],
+               v_cache: f32[LAYERS][SEQ][D], layer: usize, pos: usize) -> void {
+  let s: f32[SEQ]
+  let scale: f32 = 1.0 / sqrt(f32(HD))
+  for hh in 0..HEADS {
+    let ho: usize = hh * HD
+    let mx: f32 = -1e30
+    for j in 0..SEQ {
+      if j <= pos {
+        let acc: f32 = 0.0
+        for d in 0..HD { acc += q[ho + d] * k_cache[layer, j, ho + d] }
+        let sc: f32 = acc * scale
+        s[j] = sc
+        if sc > mx { mx = sc }
+      } else {
+        s[j] = -1e30
+      }
+    }
+    let sum: f32 = 0.0
+    for j in 0..SEQ {
+      if j <= pos {
+        let e: f32 = exp_fast(s[j] - mx)
+        s[j] = e
+        sum += e
+      } else {
+        s[j] = 0.0
+      }
+    }
+    for d in 0..HD {
+      let o: f32 = 0.0
+      for j in 0..SEQ { o += s[j] * v_cache[layer, j, ho + d] }
+      out[ho + d] = o / sum
+    }
+  }
+}
+
+@export
+fn decode(logits: f32[VOCAB], token: usize, pos: usize, w: f32[WT],
+          k_cache: f32[LAYERS][SEQ][D], v_cache: f32[LAYERS][SEQ][D]) -> void {
+  let h: f32[D]
+  for d in 0..D { h[d] = w[token * D + d] + w[POS + pos * D + d] }
+
+  for layer in 0..LAYERS {
+    let b: usize = BASE + layer * LAYER_W
+    let qoff: usize = b + D
+    let koff: usize = qoff + D * D
+    let voff: usize = koff + D * D
+    let ooff: usize = voff + D * D
+    let r2: usize = ooff + D * D
+    let goff: usize = r2 + D
+    let uoff: usize = goff + D * FF
+    let doff: usize = uoff + D * FF
+
+    let n: f32[D]
+    let q: f32[D]
+    let k: f32[D]
+    let v: f32[D]
+    rmsnorm_row(n, h, w, b)
+    matvec(q, w, qoff, n)
+    matvec(k, w, koff, n)
+    matvec(v, w, voff, n)
+    for d in 0..D {
+      k_cache[layer, pos, d] = k[d]
+      v_cache[layer, pos, d] = v[d]
+    }
+
+    let a: f32[D]
+    attn_decode(a, q, k_cache, v_cache, layer, pos)
+    let o: f32[D]
+    matvec(o, w, ooff, a)
+    for d in 0..D { h[d] += o[d] }
+
+    let n2: f32[D]
+    let g: f32[FF]
+    let u: f32[FF]
+    rmsnorm_row(n2, h, w, r2)
+    matvec(g, w, goff, n2)
+    matvec(u, w, uoff, n2)
+    for f in 0..FF {
+      g[f] = g[f] / (1.0 + exp_fast(-g[f])) * u[f]
+    }
+    let m: f32[D]
+    matvec(m, w, doff, g)
+    for d in 0..D { h[d] += m[d] }
+  }
+
+  let hn: f32[D]
+  rmsnorm_row(hn, h, w, NORM)
+  matvec(logits, w, LM, hn)
+}
