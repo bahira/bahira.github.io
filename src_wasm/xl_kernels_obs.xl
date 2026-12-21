@@ -1,0 +1,50 @@
+// xl_kernels_obs.xl — Live XL (xeno-lang v1.4.2) kernels compiled via xlc.py -> wasm32
+// Includes M3 ternlog_u32 (all 256 imm8 truth tables) + M7 HTML bloat byte-mask scanner.
+
+const TERNLOG_N: usize = 256
+const XL_SHIELD_MAX: usize = 4096
+
+@export
+fn ternlog_sweep(out: u32[TERNLOG_N], a: u32[TERNLOG_N], b: u32[TERNLOG_N], c: u32[TERNLOG_N], imm8: u32) -> void {
+  for i in 0..TERNLOG_N {
+    out[i] = ternlog_u32(a[i], b[i], c[i], imm8)
+  }
+}
+
+@export
+fn ternlog_net_step(out: u32[TERNLOG_N], a: u32[TERNLOG_N], b: u32[TERNLOG_N], c: u32[TERNLOG_N]) -> void {
+  for i in 0..TERNLOG_N {
+    let h0: u32 = ternlog_u32(a[i], b[i], c[i], 0x96)
+    let h1: u32 = ternlog_u32(a[i], b[i], c[i], 0xE8)
+    let h2: u32 = ternlog_u32(a[i], b[i], c[i], 0xCA)
+    out[i] = ternlog_u32(h1, h0, h2, 0xCA)
+  }
+}
+
+@export
+fn xl_html_shield_scan_mask(src: u8[XL_SHIELD_MAX], keep: u8[XL_SHIELD_MAX], n: usize) -> usize {
+  let in_tag: u8 = 0
+  let kept: usize = 0
+  for i in 0..XL_SHIELD_MAX {
+    if i < n {
+      let ch: u8 = src[i]
+      if ch == 60 {
+        in_tag = 1
+        keep[i] = 0
+      } else {
+        if ch == 62 {
+          in_tag = 0
+          keep[i] = 0
+        } else {
+          if in_tag == 0 {
+            keep[i] = 1
+            kept += 1
+          } else {
+            keep[i] = 0
+          }
+        }
+      }
+    }
+  }
+  return kept
+}
