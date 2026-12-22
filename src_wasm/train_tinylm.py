@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
-"""Train the exact tiny_obs.xl Transformer in NumPy (Adam + exact backprop)
-and pack trained BF16 weights into a lossless tiled XENO container:
-  wasm/tinylm_bf16.xeno  (magic "XBT1", 8 tiles x 4096 BF16 values)
-  wasm/tinylm_vocab.json (vocab, dims, prompts, loss stats, test_logits)
+"""Train XENO-LM-148K (Byte-Level BPE, RoPE, 3-layer tied-embedding Transformer)
+in NumPy (AdamW + exact backprop) matching src_wasm/tiny_obs.xl bit-for-bit, and
+pack trained BF16 weights losslessly into XBT1 container:
+  wasm/tinylm_bf16.xeno  (magic "XBT1", 19 tiles x 8192 BF16 values)
+  wasm/tinylm_vocab.json (merges, dims, presets, corpus_tokens, loss stats, parity logits)
 
-XBT1 tile format (simple, bit-exact Top-15 exponent LUT + exact mantissa):
-  Header (16 B):
-    "XBT1" | u32 n_params | u32 tile_elems (4096) | u32 n_tiles
-  Tile table (n_tiles * 12 B):
-    u32 offset | u32 byte_len | u32 orig_elems
-  Each tile payload:
-    u8 lut15[15] (most frequent 15 BF16 exponent bytes, sorted asc)
-    u16 n_exc
-    packed 4-bit nibbles: ceil(orig_elems / 2) bytes (code 0..14 -> lut15[c], code 15 -> exc)
-    exceptions: n_exc * (u16 local_idx, u8 exp_byte)
-    exact sign+mantissa bytes (8 bits per elem: bit7=sign, bits6..0=mantissa): orig_elems bytes
-Guarantee: unpack(pack(w_bf16)) == w_bf16 bit-for-bit (memcmp == 0)!
+Exact dimensions matching src_wasm/tiny_obs.xl:
+  VOCAB=384 (256 raw UTF-8 bytes + 128 BPE merges)
+  D=64, HEADS=4, HD=16, FF=128, LAYERS=3, SINKS=4, WIN=128
+  Tied embeddings: W_lm == W_emb (no learned POS table; RoPE theta=10000.0)
+  Total params: 147,904 BF16 values (295,808 B raw)
 """
 from __future__ import annotations
 
@@ -28,49 +22,170 @@ from pathlib import Path
 import numpy as np
 
 # Exact match with src_wasm/tiny_obs.xl
-SEQ = 48
-D = 32
-HEADS = 2
-HD = D // HEADS
-FF = 64
-VOCAB = 72
-LAYERS = 2
+VOCAB = 384
+N_MERGES = VOCAB - 256  # 128 BPE merges
+D = 64
+HEADS = 4
+HD = D // HEADS         # 16
+HALF_HD = HD // 2       # 8
+FF = 128
+LAYERS = 3
+SINKS = 4
+WIN = 128
+TILE_ELEMS = 8192
 
-EMB = VOCAB * D
-POS = EMB
-BASE = POS + SEQ * D
-LAYER_W = D + 4 * D * D + D + 2 * D * FF + FF * D
-NORM = BASE + LAYERS * LAYER_W
-LM = NORM + D
-WT = LM + VOCAB * D
-TILE_ELEMS = 4096
+EMB = VOCAB * D                                          # 24,576
+BASE = EMB                                               # 24,576 (no POS table)
+LAYER_W = D + 4 * D * D + D + 2 * D * FF + FF * D        # 41,088
+NORM = BASE + LAYERS * LAYER_W                           # 147,840
+WT = NORM + D                                            # 147,904
 
-# Concise domain-authentic corpus (72 unique chars)
-CORPUS_LINES = [
-    "XENO BF16 lossless codec: memcmp == 0 on every shard.\n",
-    "XENO-OS serves model.gguf via LD_PRELOAD, 29 MB mapped.\n",
-    "XVM pages 4K tiles on demand with CRC32C self-healing.\n",
-    "fn matvec(out, w, x) -> compiles to C99 and wasm32!\n",
-    "fn decode(tok, pos) -> RMSNorm, attn, SwiGLU, LM head.\n",
-    "XL v1.4.2 compiles ternlog vpternlogd at 116.4 GS/s.\n",
-    "SpearVM W^X JIT runs 32-gate ternlog at 299.38 GG/s.\n",
-    "UEFI kernel: CR3 paging OK, MATCH bit-exact, exit=3.\n",
-    "SE(3) exp(twist) maps 6D lie algebra to rigid poses.\n",
-    "Vaektor S2 prunes 96.9% of log() calls, zero misses.\n",
-    "omega-inference certifies top-k integer bounds exact.\n",
-    "KILO-PDF emits 1152 B SO(3) shader, PSNR = inf, no JS.\n",
-    "XENO-VIDEO heals 4 bytes per 64K tile via GF(2) CRC.\n",
-    "XENO-DB prunes 99.2% tiles on top-k pushdown queries.\n",
+INV_FREQ = np.array([(10.0 ** -0.5) ** i for i in range(HALF_HD)], dtype=np.float32)
+
+# Multi-document corpus aligned with all 6 UI presets (coherent multi-line docs)
+CORPUS_DOCS = [
+    (
+        "XENO Ecosystem Architecture Specification v1.6\n"
+        "XENO BF16 lossless codec guarantees memcmp == 0 on every shard.\n"
+        "XBT1 tiles pack Top-15 exponent nibbles with exact sign+mantissa.\n"
+        "XVM pages BF16 tiles on demand through a bounded sliding window.\n"
+        "CRC32C GF(2) self-healing repairs up to 4 corrupted bytes per 4 KiB tile.\n"
+        "XENO-OS serves model.gguf zero-copy via LD_PRELOAD, 29 MB mapped.\n"
+        "All 9 WASM modules ship with zero JS imports inside 160 KB of code.\n"
+    ),
+    (
+        "fn matvec<M: usize, N: usize>(out: f32[M], w: f32[WT], x: f32[N]) -> void {\n"
+        "  @spear_fast @parallel_det @verify_freivalds\n"
+        "  for i in 0..M {\n"
+        "    let acc: f32 = 0.0\n"
+        "    for k in 0..N { acc += w[i * N + k] * x[k] }\n"
+        "    out[i] = acc\n"
+        "  }\n"
+        "}\n"
+        "// xlc v1.6.0 emits AVX-512F vpternlogd + deterministic wasm32 -msimd128.\n"
+        "// Single source compiles native (582 %zmm) and freestanding browser WASM.\n"
+    ),
+    (
+        "UEFI kernel: [COM1] boot sequence started on x86_64 long mode.\n"
+        "[COM1] CR3 paging OK: identity map + 4 MiB arena verified.\n"
+        "[COM1] XN27 container: 120 B compressed -> 1,780 B decoded.\n"
+        "[COM1] XENO: MATCH bit-exact with payload.txt (memcmp == 0).\n"
+        "[COM1] Lazarus GF(2) sealed tile T3 (4096 B) with CRC32C check.\n"
+        "[COM1] omega-inference cdf_cert exact 64-bit bounds: CERTIFIED.\n"
+        "[COM1] handover complete, exit=0, zero traps.\n"
+    ),
+    (
+        "SE(3) exp(twist) maps 6D lie algebra vectors to rigid poses in R^4x4.\n"
+        "Vaektor computes the 6x6 left Jacobian with zero dynamic allocation.\n"
+        "KILO-PDF emits a 1,152 B SO(3) shader achieving PSNR = inf without JS.\n"
+        "One-Sided Jacobi SVD Procrustes in f64 reaches orthogonality 7.5e-15.\n"
+        "Isometry drift stays below 4.0e-6 across batched wasm32 rotations.\n"
+        "Deterministic multi-sum reductions keep 1T and 4T SHA-256 identical.\n"
+    ),
+    (
+        "SOMA XIB-v3: Apache-2.0 inference synergies compiled to zero-import WASM.\n"
+        "TCQ8 Hadamard-128 trellis codec packs weights at 2.297 bpp (cos=0.955).\n"
+        "T-MAC ternary LUT GEMV runs at 1.648 bpp with zero FP multiplications.\n"
+        "SuffixSpec drafts lossless token continuations at zero FLOP cost.\n"
+        "O(1)-KV Attention Sinks + ring buffer decode unbounded context length.\n"
+        "Tropical L_inf AABB prunes 98.4% pages with zero exact-match violations.\n"
+        "LeJEPA SIGReg prevents collapse with -50% params; Loop-Breaker halts loops.\n"
+    ),
+    (
+        '{"module":"xeno-lm-148k","version":"1.6.0","vocab":384,"params":147904,"layers":3,"heads":4,"rope":true,"kv_mode":"O1-sinks-ring","win":128,"imports":0}\n'
+        '{"module":"xeno-soma-quant","tcq8_bpp":2.297,"tmac_bpp":1.648,"fp_muls":0,"suffix_spec":true,"status":"ok"}\n'
+        '{"module":"xeno-soma-mem","o1_kv_bytes":51468,"tropical_pruned_pct":98.4,"procrustes_orth":7.47e-15,"status":"exact"}\n'
+        '{"module":"xeno-xvm","codec":"XBT1","tiles":19,"lazarus_gf2_bytes":4,"memcmp":0,"status":"verified"}\n'
+    ),
 ]
 
-VOCAB_LIST = sorted(set("".join(CORPUS_LINES)))
-assert len(VOCAB_LIST) == VOCAB, f"Expected {VOCAB} chars, got {len(VOCAB_LIST)}"
-STOI = {c: i for i, c in enumerate(VOCAB_LIST)}
+PRESETS = [
+    "XENO ",
+    "fn matvec",
+    "UEFI kernel:",
+    "SE(3) exp",
+    "SOMA XIB-v3:",
+    '{"module":',
+]
+
+
+NO_MERGE_BYTES = set(b':",{}()[]<>=\n\r\t')
+
+
+def train_bpe(docs: list[str], n_merges: int = N_MERGES) -> tuple[list[list[int]], list[list[int]]]:
+    """Deterministic byte-level BPE (0..255 raw bytes, 256..256+n_merges-1 merges).
+    Structural punctuation bytes stay standalone so code/JSON presets and FSM grammar stay exact."""
+    seqs = [list(d.encode("utf-8")) for d in docs]
+    tok_is_punct = [i in NO_MERGE_BYTES for i in range(256)]
+    merges: list[list[int]] = []
+    for m_idx in range(n_merges):
+        counts: Counter[tuple[int, int]] = Counter()
+        for seq in seqs:
+            for i in range(len(seq) - 1):
+                a, b = seq[i], seq[i + 1]
+                if tok_is_punct[a] or tok_is_punct[b]:
+                    continue
+                counts[(a, b)] += 1
+        if not counts:
+            break
+        # Deterministic tie-breaking: highest count, then lexicographically smallest pair
+        best_pair, best_cnt = min(counts.items(), key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))
+        if best_cnt < 2:
+            break
+        new_id = 256 + m_idx
+        a, b = best_pair
+        merges.append([a, b])
+        tok_is_punct.append(False)
+        new_seqs = []
+        for seq in seqs:
+            out = []
+            i = 0
+            n = len(seq)
+            while i < n:
+                if i + 1 < n and seq[i] == a and seq[i + 1] == b:
+                    out.append(new_id)
+                    i += 2
+                else:
+                    out.append(seq[i])
+                    i += 1
+            new_seqs.append(out)
+        seqs = new_seqs
+    return merges, seqs
+
+
+def build_token_bytes(merges: list[list[int]]) -> list[bytes]:
+    tok_bytes = [bytes([i]) for i in range(256)]
+    for a, b in merges:
+        tok_bytes.append(tok_bytes[a] + tok_bytes[b])
+    return tok_bytes
+
+
+def encode_bpe(text: str, merges: list[list[int]]) -> list[int]:
+    ids = list(text.encode("utf-8"))
+    for idx, (a, b) in enumerate(merges):
+        new_id = 256 + idx
+        if len(ids) < 2:
+            break
+        out = []
+        i = 0
+        n = len(ids)
+        while i < n:
+            if i + 1 < n and ids[i] == a and ids[i + 1] == b:
+                out.append(new_id)
+                i += 2
+            else:
+                out.append(ids[i])
+                i += 1
+        ids = out
+    return ids
+
+
+def decode_bpe(ids: list[int], tok_bytes: list[bytes]) -> str:
+    return b"".join(tok_bytes[i] for i in ids if 0 <= i < len(tok_bytes)).decode("utf-8", errors="replace")
 
 
 def f32_to_bf16_u16(arr: np.ndarray) -> np.ndarray:
     u32 = np.asarray(arr, dtype=np.float32).view(np.uint32)
-    # Round-to-nearest-even to BF16
     bias = ((u32 >> 16) & 1) + 0x7FFF
     return ((u32 + bias) >> 16).astype(np.uint16)
 
@@ -126,111 +241,146 @@ def pack_xbt1(u16_weights: np.ndarray, tile_elems: int = TILE_ELEMS) -> bytes:
         table.append((cur, len(buf), m))
         cur += len(buf)
 
-    out = bytearray()
-    out.extend(b"XBT1")
-    out.extend(struct.pack("<III", n, tile_elems, n_tiles))
-    for off, blen, me in table:
-        out.extend(struct.pack("<III", off, blen, me))
-    for ch in chunks:
-        out.extend(ch)
-    return bytes(out)
+    header = bytearray(struct.pack("<4sIII", b"XBT1", n, tile_elems, n_tiles))
+    for off, blen, m in table:
+        header.extend(struct.pack("<III", off, blen, m))
+    return bytes(header) + b"".join(chunks)
 
 
 def unpack_xbt1(blob: bytes) -> np.ndarray:
-    assert blob[:4] == b"XBT1"
-    n, _te, n_tiles = struct.unpack_from("<III", blob, 4)
+    magic, n, tile_elems, n_tiles = struct.unpack_from("<4sIII", blob, 0)
+    assert magic == b"XBT1"
     out = np.empty(n, dtype=np.uint16)
     pos = 0
     for t in range(n_tiles):
-        off, _blen, m = struct.unpack_from("<III", blob, 16 + t * 12)
-        p = off
-        lut = list(blob[p : p + 15])
-        p += 15
-        (n_exc,) = struct.unpack_from("<H", blob, p)
-        p += 2
-        packed = np.frombuffer(blob, dtype=np.uint8, count=(m + 1) // 2, offset=p)
-        p += (m + 1) // 2
+        off, blen, m = struct.unpack_from("<III", blob, 16 + t * 12)
+        lut = blob[off : off + 15]
+        (n_exc,) = struct.unpack_from("<H", blob, off + 15)
+        p_off = off + 17
+        p_len = (m + 1) // 2
+        packed = np.frombuffer(blob, dtype=np.uint8, count=p_len, offset=p_off)
+        e_off = p_off + p_len
         exc_map = {}
-        for _ in range(n_exc):
-            idx, ev = struct.unpack_from("<HB", blob, p)
-            p += 3
+        for k in range(n_exc):
+            idx, ev = struct.unpack_from("<HB", blob, e_off + k * 3)
             exc_map[idx] = ev
-        sm = np.frombuffer(blob, dtype=np.uint8, count=m, offset=p)
-        for i in range(m):
-            code = int((packed[i >> 1] >> (4 if (i & 1) else 0)) & 0xF)
-            ev = exc_map[i] if code == 15 else lut[code]
-            b = int(sm[i])
-            sign = (b >> 7) & 1
-            mant = b & 0x7F
-            out[pos + i] = (sign << 15) | (ev << 7) | mant
+        sm_off = e_off + n_exc * 3
+        sm = np.frombuffer(blob, dtype=np.uint8, count=m, offset=sm_off)
+        nib = np.empty(m, dtype=np.uint8)
+        nib[0 : 2 * (m // 2) : 2] = packed[: m // 2] & 0x0F
+        nib[1 : 2 * (m // 2) : 2] = (packed[: m // 2] >> 4) & 0x0F
+        if m & 1:
+            nib[-1] = packed[-1] & 0x0F
+        exps = np.array([exc_map[i] if nib[i] == 15 else lut[nib[i]] for i in range(m)], dtype=np.uint16)
+        sign = ((sm >> 7) & 1).astype(np.uint16)
+        mant = (sm & 0x7F).astype(np.uint16)
+        out[pos : pos + m] = (sign << 15) | (exps << 7) | mant
         pos += m
     return out
 
 
-# ---- Exact NumPy Transformer matching tiny_obs.xl ----
-def init_params(seed: int = 1337) -> np.ndarray:
+def init_params(seed: int = 2026) -> np.ndarray:
     rng = np.random.default_rng(seed)
     w = np.zeros(WT, dtype=np.float32)
-    w[:EMB] = rng.normal(0, 0.12, EMB).astype(np.float32)
-    w[POS : POS + SEQ * D] = rng.normal(0, 0.08, SEQ * D).astype(np.float32)
-    for l in range(LAYERS):
-        b = BASE + l * LAYER_W
-        w[b : b + D] = 1.0
-        qoff = b + D
-        for off, sz, sc in [
-            (qoff, D * D, 0.12),
-            (qoff + D * D, D * D, 0.12),
-            (qoff + 2 * D * D, D * D, 0.12),
-            (qoff + 3 * D * D, D * D, 0.08),
-        ]:
-            w[off : off + sz] = rng.normal(0, sc, sz).astype(np.float32)
-        r2 = qoff + 4 * D * D
-        w[r2 : r2 + D] = 1.0
-        goff = r2 + D
-        w[goff : goff + FF * D] = rng.normal(0, 0.10, FF * D).astype(np.float32)
-        w[goff + FF * D : goff + 2 * FF * D] = rng.normal(0, 0.10, FF * D).astype(np.float32)
-        w[goff + 2 * FF * D : goff + 3 * FF * D] = rng.normal(0, 0.08, D * FF).astype(np.float32)
-    w[NORM : NORM + D] = 1.0
-    w[LM : LM + VOCAB * D] = rng.normal(0, 0.12, VOCAB * D).astype(np.float32)
-    return w
-
-
-def rmsnorm_fwd(x: np.ndarray, g: np.ndarray):
-    rs = np.sqrt(np.mean(x * x, axis=-1, keepdims=True) + 1e-6)
-    xn = x / rs
-    return xn * g, (x, g, rs, xn)
-
-
-def rmsnorm_bwd(dout: np.ndarray, cache):
-    x, g, rs, xn = cache
-    dg = np.sum(dout * xn, axis=tuple(range(dout.ndim - 1)))
-    dxn = dout * g
-    dx = (dxn - xn * np.mean(dxn * xn, axis=-1, keepdims=True)) / rs
-    return dx, dg
-
-
-def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.ndarray, return_grad: bool = True):
-    """Batched forward/backward (B, T) matching tiny_obs.xl exactly."""
-    B, T = tokens_batch.shape
-    emb_w = w[:EMB].reshape(VOCAB, D)
-    pos_w = w[POS : POS + SEQ * D].reshape(SEQ, D)
-    h = emb_w[tokens_batch] + pos_w[:T][None, :, :]  # (B, T, D)
-
-    grad = np.zeros_like(w) if return_grad else None
-    caches = []
-    scale = np.float32(1.0 / np.sqrt(HD))
-    mask = np.triu(np.ones((T, T), dtype=bool), k=1)
-
-    for l in range(LAYERS):
-        b = BASE + l * LAYER_W
+    # Tied embedding (scaled slightly so logits start well-conditioned)
+    w[:EMB] = rng.normal(0.0, 0.08, EMB).astype(np.float32)
+    for layer in range(LAYERS):
+        b = BASE + layer * LAYER_W
+        w[b : b + D] = 1.0  # rmsnorm1 gamma
         qoff = b + D
         koff = qoff + D * D
         voff = koff + D * D
         ooff = voff + D * D
         r2 = ooff + D * D
         goff = r2 + D
-        uoff = goff + FF * D
-        doff = uoff + FF * D
+        uoff = goff + D * FF
+        doff = uoff + D * FF
+        sc_a = np.float32(0.5 / np.sqrt(D))
+        w[qoff:koff] = rng.normal(0.0, sc_a, D * D).astype(np.float32)
+        w[koff:voff] = rng.normal(0.0, sc_a, D * D).astype(np.float32)
+        w[voff:ooff] = rng.normal(0.0, sc_a, D * D).astype(np.float32)
+        w[ooff:r2] = rng.normal(0.0, sc_a * 0.5, D * D).astype(np.float32)
+        w[r2 : r2 + D] = 1.0  # rmsnorm2 gamma
+        sc_f = np.float32(0.5 / np.sqrt(D))
+        sc_d = np.float32(0.35 / np.sqrt(FF))
+        w[goff:uoff] = rng.normal(0.0, sc_f, D * FF).astype(np.float32)
+        w[uoff:doff] = rng.normal(0.0, sc_f, D * FF).astype(np.float32)
+        w[doff : doff + FF * D] = rng.normal(0.0, sc_d, FF * D).astype(np.float32)
+    w[NORM : NORM + D] = 1.0
+    return w
+
+
+def rmsnorm_fwd(x: np.ndarray, gamma: np.ndarray):
+    ms = np.mean(x * x, axis=-1, keepdims=True)
+    rs = np.sqrt(ms + 1e-6).astype(np.float32)
+    xhat = x / rs
+    return xhat * gamma, (x, rs, xhat, gamma)
+
+
+def rmsnorm_bwd(dout: np.ndarray, cache):
+    x, rs, xhat, gamma = cache
+    dgamma = np.sum(dout * xhat, axis=(0, 1))
+    dxhat = dout * gamma
+    dot_mean = np.mean(dxhat * xhat, axis=-1, keepdims=True)
+    dx = (dxhat - xhat * dot_mean) / rs
+    return dx, dgamma
+
+
+def rope_cos_sin(T: int) -> tuple[np.ndarray, np.ndarray]:
+    pos = np.arange(T, dtype=np.float32)[:, None]
+    ang = pos * INV_FREQ[None, :]  # (T, HALF_HD)
+    return np.cos(ang).astype(np.float32), np.sin(ang).astype(np.float32)
+
+
+def rope_fwd(x: np.ndarray, c: np.ndarray, s: np.ndarray) -> np.ndarray:
+    # x: (B, HEADS, T, HD), c/s: (T, HALF_HD)
+    x0 = x[..., 0::2]
+    x1 = x[..., 1::2]
+    c_ = c[None, None, :, :]
+    s_ = s[None, None, :, :]
+    out = np.empty_like(x)
+    out[..., 0::2] = x0 * c_ - x1 * s_
+    out[..., 1::2] = x0 * s_ + x1 * c_
+    return out
+
+
+def rope_bwd(dout: np.ndarray, c: np.ndarray, s: np.ndarray) -> np.ndarray:
+    # Inverse rotation (-angle)
+    d0 = dout[..., 0::2]
+    d1 = dout[..., 1::2]
+    c_ = c[None, None, :, :]
+    s_ = s[None, None, :, :]
+    out = np.empty_like(dout)
+    out[..., 0::2] = d0 * c_ + d1 * s_
+    out[..., 1::2] = -d0 * s_ + d1 * c_
+    return out
+
+
+def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.ndarray, return_grad: bool = True):
+    B, T = tokens_batch.shape
+    grad = np.zeros_like(w) if return_grad else None
+
+    Wemb = w[:EMB].reshape(VOCAB, D)
+    h = Wemb[tokens_batch]  # (B, T, D)
+
+    scale = np.float32(1.0 / np.sqrt(HD))
+    ti_m = np.arange(T)[:, None]
+    tj_m = np.arange(T)[None, :]
+    # Exact O(1)-KV Sinks+Ring causal mask matching tiny_obs.xl bit-for-bit
+    mask = (tj_m > ti_m) | ((tj_m >= SINKS) & ((ti_m - tj_m) >= (WIN - SINKS)))
+    rc, rs_rope = rope_cos_sin(T)
+
+    caches = []
+    for layer in range(LAYERS):
+        b = BASE + layer * LAYER_W
+        qoff = b + D
+        koff = qoff + D * D
+        voff = koff + D * D
+        ooff = voff + D * D
+        r2 = ooff + D * D
+        goff = r2 + D
+        uoff = goff + D * FF
+        doff = uoff + D * FF
 
         g1 = w[b : b + D]
         Wq = w[qoff:koff].reshape(D, D)
@@ -243,9 +393,12 @@ def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.
         Wd = w[doff : doff + D * FF].reshape(D, FF)
 
         n1, c_rn1 = rmsnorm_fwd(h, g1)
-        q = (n1 @ Wq.T).reshape(B, T, HEADS, HD).transpose(0, 2, 1, 3)
-        k = (n1 @ Wk.T).reshape(B, T, HEADS, HD).transpose(0, 2, 1, 3)
+        q_raw = (n1 @ Wq.T).reshape(B, T, HEADS, HD).transpose(0, 2, 1, 3)
+        k_raw = (n1 @ Wk.T).reshape(B, T, HEADS, HD).transpose(0, 2, 1, 3)
         v = (n1 @ Wv.T).reshape(B, T, HEADS, HD).transpose(0, 2, 1, 3)
+
+        q = rope_fwd(q_raw, rc, rs_rope)
+        k = rope_fwd(k_raw, rc, rs_rope)
 
         sc = (q @ k.transpose(0, 1, 3, 2)) * scale
         sc[:, :, mask] = -1e30
@@ -268,8 +421,8 @@ def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.
                        Wq, Wk, Wv, Wo, Wg, Wu, Wd))
 
     hn, c_rn_f = rmsnorm_fwd(h, w[NORM : NORM + D])
-    Wlm = w[LM : LM + VOCAB * D].reshape(VOCAB, D)
-    logits = hn @ Wlm.T  # (B, T, V)
+    # Tied LM head == Wemb
+    logits = hn @ Wemb.T
 
     lmx = logits - np.max(logits, axis=-1, keepdims=True)
     probs = np.exp(lmx)
@@ -284,8 +437,9 @@ def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.
     dlogits[bi, ti, targets_batch] -= 1.0
     dlogits /= (B * T)
 
-    grad[LM : LM + VOCAB * D] = (dlogits.reshape(-1, VOCAB).T @ hn.reshape(-1, D)).reshape(-1)
-    dhn = dlogits @ Wlm
+    # Tied LM head gradient accumulates into Wemb
+    grad[:EMB] += (dlogits.reshape(-1, VOCAB).T @ hn.reshape(-1, D)).reshape(-1)
+    dhn = dlogits @ Wemb
     dh, dg_f = rmsnorm_bwd(dhn, c_rn_f)
     grad[NORM : NORM + D] = dg_f
 
@@ -314,8 +468,11 @@ def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.
         dq = dsc @ k
         dk = dsc.transpose(0, 1, 3, 2) @ q
 
-        dq_f = dq.transpose(0, 2, 1, 3).reshape(-1, D)
-        dk_f = dk.transpose(0, 2, 1, 3).reshape(-1, D)
+        dq_raw = rope_bwd(dq, rc, rs_rope)
+        dk_raw = rope_bwd(dk, rc, rs_rope)
+
+        dq_f = dq_raw.transpose(0, 2, 1, 3).reshape(-1, D)
+        dk_f = dk_raw.transpose(0, 2, 1, 3).reshape(-1, D)
         dv_f = dv.transpose(0, 2, 1, 3).reshape(-1, D)
         n1_f = n1.reshape(-1, D)
         grad[qoff:koff] += (dq_f.T @ n1_f).reshape(-1)
@@ -326,31 +483,54 @@ def forward_and_loss(w: np.ndarray, tokens_batch: np.ndarray, targets_batch: np.
         grad[b : b + D] += dg1
         dh = dh + dh_rn1
 
-    grad_pos = np.sum(dh, axis=0)
-    grad[POS : POS + T * D] += grad_pos.reshape(-1)
     np.add.at(grad[:EMB].reshape(VOCAB, D), tokens_batch, dh)
     return loss, grad
 
 
 def main() -> None:
     t0 = time.perf_counter()
-    # Build padded training sequences of exact length SEQ (1 per corpus line, cyclic pairs)
+    merges, doc_seqs = train_bpe(CORPUS_DOCS, N_MERGES)
+    tok_bytes = build_token_bytes(merges)
+    assert len(merges) == N_MERGES, f"Expected {N_MERGES} merges, got {len(merges)}"
+
+    # Verify lossless BPE round-trip on all corpus docs + arbitrary UTF-8 string
+    for d in CORPUS_DOCS:
+        assert decode_bpe(encode_bpe(d, merges), tok_bytes) == d, "BPE roundtrip failed on corpus"
+    utf8_test = "éàç 🚀 XENO-LM!"
+    assert decode_bpe(encode_bpe(utf8_test, merges), tok_bytes) == utf8_test, "BPE roundtrip failed on UTF-8"
+
+    print(f"BPE trained: {len(merges)} merges (VOCAB={VOCAB}), doc token lengths={[len(s) for s in doc_seqs]}")
+    total_chars = sum(len(d) for d in CORPUS_DOCS)
+    total_toks = sum(len(s) for s in doc_seqs)
+    print(f"Compression: {total_chars} chars -> {total_toks} tokens ({total_chars/total_toks:.2f} chars/tok)")
+
+    # Verify every UI preset matches the exact start tokens of its corpus doc
+    for i, (pr, ds) in enumerate(zip(PRESETS, doc_seqs)):
+        pe = encode_bpe(pr, merges)
+        assert ds[: len(pe)] == pe, f"Preset {i} {pr!r} mismatch: {pe} vs {ds[:len(pe)]}"
+    print(f"All {len(PRESETS)} presets match corpus doc start tokens bit-for-bit!")
+
+    # Build (6, 360) full-document sequences with exact O(1)-KV sinks+ring mask
+    T_TRAIN = 360
     seqs = []
     tgts = []
-    for ln in CORPUS_LINES:
-        ids = [STOI[c] for c in ln]
-        while len(ids) < SEQ + 1:
-            ids.extend([STOI[c] for c in ln])
-        seqs.append(ids[:SEQ])
-        tgts.append(ids[1 : SEQ + 1])
+    for s in doc_seqs:
+        buf = list(s)
+        while len(buf) < T_TRAIN + 1:
+            buf.extend(s)
+        seqs.append(buf[:T_TRAIN])
+        tgts.append(buf[1 : T_TRAIN + 1])
+
     X = np.array(seqs, dtype=np.int64)
     Y = np.array(tgts, dtype=np.int64)
+    print(f"Training batch: X={X.shape}, Y={Y.shape}, WT={WT:,} params (O(1)-KV SINKS={SINKS}, WIN={WIN})")
 
-    w = init_params(1337)
+    w = init_params(2026)
     m = np.zeros_like(w)
     v = np.zeros_like(w)
     lr = 0.018
-    steps = 180
+    steps = 320
+    wd = 0.004
     losses = []
     for step in range(1, steps + 1):
         loss, g = forward_and_loss(w, X, Y, return_grad=True)
@@ -358,64 +538,89 @@ def main() -> None:
         if gn > 5.0:
             g = g * (5.0 / gn)
         b1, b2, eps = 0.9, 0.98, 1e-8
-        m = b1 * m + (1 - b1) * g
-        v = b2 * v + (1 - b2) * (g * g)
-        mh = m / (1 - b1 ** step)
-        vh = v / (1 - b2 ** step)
-        cur_lr = lr * (0.2 + 0.8 * 0.5 * (1.0 + np.cos(np.pi * step / steps)))
-        w = (w - cur_lr * mh / (np.sqrt(vh) + eps)).astype(np.float32)
-        if step in (1, 30, 60, 100, 140, steps):
+        m = b1 * m + (1.0 - b1) * g
+        v = b2 * v + (1.0 - b2) * (g * g)
+        mh = m / (1.0 - b1 ** step)
+        vh = v / (1.0 - b2 ** step)
+        cur_lr = lr * (0.1 + 0.9 * 0.5 * (1.0 + np.cos(np.pi * step / steps)))
+        w = (w * (1.0 - cur_lr * wd) - cur_lr * mh / (np.sqrt(vh) + eps)).astype(np.float32)
+        if step in (1, 25, 50, 100, 150, 200, 250, steps):
             losses.append({"step": step, "loss": round(loss, 4)})
-            print(f"step {step:3d}/{steps}: loss={loss:.4f}")
+            print(f"step {step:3d}/{steps}: loss={loss:.4f} (gn={gn:.2f}, {time.perf_counter()-t0:.1f}s)")
 
-    # Convert to BF16 and verify loss stays virtually identical
+    # Quantize to BF16 and verify loss
     w_bf16 = f32_to_bf16_u16(w)
     w_rt_f32 = bf16_u16_to_f32(w_bf16)
     loss_bf16, _ = forward_and_loss(w_rt_f32, X, Y, return_grad=False)
     print(f"BF16 quantized loss={loss_bf16:.4f} (vs f32 {losses[-1]['loss']:.4f})")
 
-    # Pack into lossless XBT1 container & verify exact memcmp == 0
+    # Pack into lossless XBT1 container (19 tiles x 8192) & verify memcmp == 0
     xbt = pack_xbt1(w_bf16, TILE_ELEMS)
     w_unpack = unpack_xbt1(xbt)
     assert np.array_equal(w_bf16, w_unpack), "XBT1 roundtrip mismatch!"
     raw_bytes = w_bf16.size * 2
-    print(f"XBT1 container: {len(xbt):,} B vs {raw_bytes:,} B raw BF16 ({100.0*len(xbt)/raw_bytes:.2f}%), memcmp == 0")
+    n_tiles = (WT + TILE_ELEMS - 1) // TILE_ELEMS
+    print(f"XBT1 container: {len(xbt):,} B vs {raw_bytes:,} B raw BF16 ({100.0*len(xbt)/raw_bytes:.2f}%), {n_tiles} tiles, memcmp == 0")
 
-    # Compute reference logits for prompt "XENO " (pos 0..4) for exact WASM parity check
-    prompt = "XENO "
-    pids = np.array([[STOI[c] for c in prompt]], dtype=np.int64)
+    # Compute reference parity logits for prompt "XENO "
+    parity_prompt = "XENO "
+    pids = np.array([encode_bpe(parity_prompt, merges)], dtype=np.int64)
     _, ref_logits = forward_and_loss(w_rt_f32, pids, pids, return_grad=False)
     last_logits = [float(x) for x in ref_logits[0, -1]]
 
-    # Test greedy sample preview
-    cur = [STOI[c] for c in "XENO "]
-    for _ in range(36):
-        inp = np.array([cur[-SEQ:]], dtype=np.int64)
-        _, lg = forward_and_loss(w_rt_f32, inp, inp, return_grad=False)
-        nxt = int(np.argmax(lg[0, -1]))
-        cur.append(nxt)
-    sample = "".join(VOCAB_LIST[i] for i in cur)
-    print(f"Sample generation: {sample!r}")
+    # Print greedy generation previews (280 tokens for XENO / UEFI to verify past pos=128 & pos=256)
+    for pr in ("XENO ", "UEFI kernel:"):
+        cur = encode_bpe(pr, merges)
+        for _ in range(280):
+            inp = np.array([cur], dtype=np.int64)
+            _, lg = forward_and_loss(w_rt_f32, inp, inp, return_grad=False)
+            nxt = int(np.argmax(lg[0, -1]))
+            cur.append(nxt)
+        txt = decode_bpe(cur, tok_bytes)
+        print(f"\n--- 280-tok Preview {pr!r} ({len(txt)} chars) ---\n{txt}")
+
+    # Build flat corpus tokens list for SuffixSpec indexing in browser
+    corpus_tokens: list[int] = []
+    for s in doc_seqs:
+        corpus_tokens.extend(s)
 
     out_dir = Path("/home/antigravity/repos/bahira.github.io/wasm")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "tinylm_bf16.xeno").write_bytes(xbt)
     meta = {
-        "vocab": VOCAB_LIST,
-        "dims": {"VOCAB": VOCAB, "SEQ": SEQ, "D": D, "HEADS": HEADS, "HD": HD, "FF": FF, "LAYERS": LAYERS, "WT": WT, "TILE_ELEMS": TILE_ELEMS},
+        "name": "XENO-LM-148K",
+        "dims": {
+            "VOCAB": VOCAB,
+            "WIN": WIN,
+            "SINKS": SINKS,
+            "D": D,
+            "HEADS": HEADS,
+            "HD": HD,
+            "FF": FF,
+            "LAYERS": LAYERS,
+            "WT": WT,
+            "TILE_ELEMS": TILE_ELEMS,
+            "N_TILES": n_tiles,
+        },
+        "merges": merges,
+        "corpus_tokens": corpus_tokens,
         "raw_bf16_bytes": raw_bytes,
         "xeno_bytes": len(xbt),
         "ratio_pct": round(100.0 * len(xbt) / raw_bytes, 2),
+        "chars_per_tok": round(total_chars / total_toks, 2),
         "train_time_s": round(time.perf_counter() - t0, 2),
         "losses": losses,
         "bf16_loss": round(loss_bf16, 4),
-        "presets": ["XENO ", "fn matvec", "UEFI kernel:", "SE(3) exp", "XL v1.4.2", "SpearVM "],
-        "parity_prompt": prompt,
+        "presets": PRESETS,
+        "parity_prompt": parity_prompt,
+        "parity_prompt_ids": pids[0].tolist(),
         "parity_logits_last": last_logits,
-        "corpus_sample_count": len(CORPUS_LINES),
+        "corpus_doc_count": len(CORPUS_DOCS),
+        "corpus_char_count": total_chars,
+        "corpus_token_count": total_toks,
     }
-    (out_dir / "tinylm_vocab.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    print(f"Saved wasm/tinylm_bf16.xeno and wasm/tinylm_vocab.json in {time.perf_counter()-t0:.2f}s")
+    (out_dir / "tinylm_vocab.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
+    print(f"\nSaved wasm/tinylm_bf16.xeno ({len(xbt):,} B) and wasm/tinylm_vocab.json ({(out_dir/'tinylm_vocab.json').stat().st_size:,} B) in {time.perf_counter()-t0:.2f}s")
 
 
 if __name__ == "__main__":
