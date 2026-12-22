@@ -61,6 +61,13 @@ Data assets: `tinylm_bf16.xeno` (`222,516 B` / `217.3 KB`), `payload.xn27` (`120
 bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang/xeno-osfs/xeno-video/xeno-db/xeno-kernel
 ```
 
+## 2026-12-22 Ecosystem Updates
+
+- **`bahira/xeno`** (`d1fb295`, CI `50974683457` `9/9 PASS` incl. `macos-arm64`): `SimpleLoop` C99/Python runtime (`19076` checks, `LoopKV` XOR-delta+`v7` `0.5574`), `DS41-Fast` lossless jewels (`51545` checks, `39/39` pytest), DFlash2, `XenoPrefixKVCache`, and `XNF8` `UE8M0`/`O_DIRECT`.
+- **`bahira/xeno-lang`** (`7b77e49`): `@persistent(deadline_s)` Persistent Mode XL v2.0 + `XVM v5`, State-Gated Model Specializer (`c63975a`, `17/17` persona blocks), and `SimpleLoop` XL runtime/autotuner/PDL profiler (`38/38` pytest).
+- **`bahira/SpearVM`** (`5c5c8ba`): `LoopedMiniLM` zero-init retrofit (`max_abs_diff = 0.0`), exact split-resume, DFlash2 tree decode (`1ecfd46`), and lossless 2-stage LFlash (`76/76` pytest).
+- **`bahira/superspear`** ([PULSE v2 Observatory](https://bahira.github.io/superspear/dashboard.html)), **`bahira/xeno-audit-cli`** (`f315a5b`, receipt-grounding hard-veto CLI, `7/7` pytest), and **`bahira/brainlab`** (`038fc42`, `acceptance_gate`, `data_hygiene_gate`, `loop_retrofit_gate`, `29/29` pytest).
+
 ## Honest Limits
 
 - `xl_tinylm.wasm` is a real 147,904-param Byte-BPE RoPE `O(1)-KV` Transformer trained on 6 multi-line technical documents (2,650 chars / 1,757 tokens) to demonstrate end-to-end XL → XBT1 → XVM → WASM + SOMA + Lazarus + LoRA-8 — not a general-purpose LLM.
