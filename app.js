@@ -11,52 +11,58 @@
   const themeBtn = $("themeBtn");
   const applyTheme = (t) => {
     document.documentElement.setAttribute("data-theme", t);
-    themeBtn.textContent = t === "blueprint" ? "Dark" : "Blueprint";
+    if (themeBtn) themeBtn.textContent = t === "blueprint" ? "Dark" : "Blueprint";
   };
   applyTheme(localStorage.getItem(THEME_KEY) === "blueprint" ? "blueprint" : "dark");
-  themeBtn.addEventListener("click", () => {
-    const cur = document.documentElement.getAttribute("data-theme") || "dark";
-    const nxt = cur === "blueprint" ? "dark" : "blueprint";
-    localStorage.setItem(THEME_KEY, nxt);
-    applyTheme(nxt);
-    if (window._redrawSe3) window._redrawSe3();
-    if (window._redrawPdf) window._redrawPdf();
-  });
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      const nxt = cur === "blueprint" ? "dark" : "blueprint";
+      localStorage.setItem(THEME_KEY, nxt);
+      applyTheme(nxt);
+      if (window._redrawSe3) window._redrawSe3();
+      if (window._redrawPdf) window._redrawPdf();
+    });
+  }
 
   // ---- Web Audio Fanfare ----
-  $("fanfareBtn").addEventListener("click", () => {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      const notes = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
-      const times = [0, 0.09, 0.18, 0.28, 0.4, 0.52, 0.66];
-      const durs = [0.22, 0.22, 0.22, 0.26, 0.26, 0.3, 0.9];
-      notes.forEach((f, i) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        const flt = ctx.createBiquadFilter();
-        osc.type = i >= 5 ? "sawtooth" : "triangle";
-        osc.frequency.value = f;
-        flt.type = "lowpass";
-        flt.frequency.value = 2600;
-        const t0 = ctx.currentTime + times[i];
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + durs[i]);
-        osc.connect(flt);
-        flt.connect(g);
-        g.connect(ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + durs[i] + 0.05);
-      });
-    } catch (_) {}
-  });
+  const fanfareBtn = $("fanfareBtn");
+  if (fanfareBtn) {
+    fanfareBtn.addEventListener("click", () => {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        const notes = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+        const times = [0, 0.09, 0.18, 0.28, 0.4, 0.52, 0.66];
+        const durs = [0.22, 0.22, 0.22, 0.26, 0.26, 0.3, 0.9];
+        notes.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          const flt = ctx.createBiquadFilter();
+          osc.type = i >= 5 ? "sawtooth" : "triangle";
+          osc.frequency.value = f;
+          flt.type = "lowpass";
+          flt.frequency.value = 2600;
+          const t0 = ctx.currentTime + times[i];
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + durs[i]);
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + durs[i] + 0.05);
+        });
+      } catch (_) {}
+    });
+  }
 
   // ---- Helpers to load zero-import WASM modules ----
   async function loadWasm(key, file) {
     const cell = document.querySelector(`.led-cell[data-mod="${key}"]`);
     const led = cell ? cell.querySelector(".led") : null;
     const meta = cell ? cell.querySelector(".led-meta") : null;
+    const rled = document.querySelector(`.rail-led[data-rled="${key}"]`);
     const t0 = performance.now();
     try {
       const resp = await fetch(`wasm/${file}`);
@@ -67,10 +73,20 @@
       const dt = performance.now() - t0;
       const nExp = Object.keys(inst.exports).length;
       if (led) led.classList.add("on");
+      if (rled) {
+        rled.classList.add("on");
+        rled.classList.remove("err");
+      }
+      if (window.updateRailBootState) window.updateRailBootState(key, true);
       if (meta) meta.textContent = `${(bytes.byteLength / 1024).toFixed(1)} KB · ${nExp} exp · ${dt.toFixed(1)} ms`;
       return { inst, ex: inst.exports, mem: inst.exports.memory, size: bytes.byteLength, ms: dt, bytes };
     } catch (err) {
       if (led) led.classList.add("err");
+      if (rled) {
+        rled.classList.add("err");
+        rled.classList.remove("on");
+      }
+      if (window.updateRailBootState) window.updateRailBootState(key, false);
       if (meta) meta.textContent = `ERR: ${err.message}`;
       throw err;
     }
@@ -80,10 +96,14 @@
     return w.ex.__heap_base ? Number(w.ex.__heap_base.value) + 4096 : fallback;
   }
 
-  // ---- Boot all 9 WASM modules + data assets in parallel ----
+  // ---- Boot all 14 WASM modules + data assets in parallel ----
   async function bootAll() {
     const tStart = performance.now();
-    const [lmW, xkW, xvW, xoW, vkW, omW, xl16W, sqW, smW, metaResp, xbtResp, xn27Resp, txtResp] = await Promise.all([
+    const [
+      lmW, xkW, xvW, xoW, vkW, omW, xl16W, sqW, smW,
+      x4FqW, x4AsW, x4LpW, x4GlW, x4XlW,
+      metaResp, xbtResp, xn27Resp, txtResp,
+    ] = await Promise.all([
       loadWasm("xl_tinylm", "xl_tinylm.wasm"),
       loadWasm("xl_kernels", "xl_kernels.wasm"),
       loadWasm("xeno_xvm", "xeno_xvm.wasm"),
@@ -93,16 +113,23 @@
       loadWasm("xl_v15_bench", "xl_v15_bench.wasm"),
       loadWasm("xeno_soma_quant", "xeno_soma_quant.wasm"),
       loadWasm("xeno_soma_mem", "xeno_soma_mem.wasm"),
+      loadWasm("xib4_fused_quant", "xib4_fused_quant.wasm"),
+      loadWasm("xib4_attn_spec", "xib4_attn_spec.wasm"),
+      loadWasm("xib4_lazarus_proof", "xib4_lazarus_proof.wasm"),
+      loadWasm("xib4_geom_lora", "xib4_geom_lora.wasm"),
+      loadWasm("xib4_xl_simd128", "xib4_xl_simd128.wasm"),
       fetch("wasm/tinylm_vocab.json").then((r) => r.json()),
       fetch("wasm/tinylm_bf16.xeno").then((r) => r.arrayBuffer()),
       fetch("wasm/payload.xn27").then((r) => r.arrayBuffer()),
       fetch("wasm/payload.txt").then((r) => r.arrayBuffer()),
     ]);
-    const totalKb = (
-      (lmW.size + xkW.size + xvW.size + xoW.size + vkW.size + omW.size + xl16W.size + sqW.size + smW.size + xbtResp.byteLength + xn27Resp.byteLength) /
-      1024
-    ).toFixed(1);
-    $("bootTotal").textContent = `9/9 WASM LIVE · ${totalKb} KB total · ${(performance.now() - tStart).toFixed(0)} ms boot`;
+    const wasmBytes =
+      lmW.size + xkW.size + xvW.size + xoW.size + vkW.size + omW.size + xl16W.size + sqW.size + smW.size +
+      x4FqW.size + x4AsW.size + x4LpW.size + x4GlW.size + x4XlW.size;
+    const totalKb = ((wasmBytes + xbtResp.byteLength + xn27Resp.byteLength) / 1024).toFixed(1);
+    const ms = (performance.now() - tStart).toFixed(0);
+    const bootEl = $("bootTotal");
+    if (bootEl) bootEl.textContent = `14/14 WASM LIVE · ${totalKb} KB total · ${ms} ms boot`;
 
     // Isolated instance of xeno_soma_quant.wasm so TinyLM v2 & WB 08 never share linear memory
     const sqModLm = await WebAssembly.compile(sqW.bytes);
@@ -118,6 +145,8 @@
     initXl16Bench(xl16W);
     initSomaQuantSpec(sqW);
     initSomaMemGeom(smW);
+    if (window.initXib4Lab) window.initXib4Lab({ fq: x4FqW, as: x4AsW, lp: x4LpW, gl: x4GlW, xl: x4XlW });
+    if (window.initStudioUx) window.initStudioUx();
   }
 
   // =========================================================================
@@ -2042,6 +2071,8 @@
   }
 
   bootAll().catch((err) => {
-    $("bootTotal").textContent = `Boot error: ${err.message}`;
+    const bootEl = $("bootTotal");
+    if (bootEl) bootEl.textContent = `Boot error: ${err.message}`;
+    if (window.initStudioUx) window.initStudioUx();
   });
 })();
