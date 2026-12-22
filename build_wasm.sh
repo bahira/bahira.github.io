@@ -78,16 +78,23 @@ WASM_FLAGS=(
   -Wl,--initial-memory=4194304
 )
 
-echo "=== 1. Compiling tiny_obs.xl -> C99 -> wasm/xl_tinylm.wasm ==="
+WASM_SIMD_FLAGS=("${WASM_FLAGS[@]}" -msimd128)
+WASM_XVM_FLAGS=(
+  --target=wasm32 -O3 -ffreestanding -fno-builtin -nostdlib
+  -Wl,--no-entry -Wl,--export-all -Wl,--export-memory
+  -Wl,--initial-memory=8388608
+)
+
+echo "=== 1. Compiling tiny_obs.xl -> C99 + tiny_obs_vtrain.c -> wasm/xl_tinylm.wasm (-msimd128) ==="
 python3 "$XLC" src_wasm/tiny_obs.xl -o src_wasm/tiny_obs_xl.c
-clang "${WASM_FLAGS[@]}" -I src_wasm -I src_wasm/stubs -o wasm/xl_tinylm.wasm src_wasm/tiny_obs_xl.c src_wasm/wasm_libc.c
+clang "${WASM_SIMD_FLAGS[@]}" -I src_wasm -I src_wasm/stubs -o wasm/xl_tinylm.wasm src_wasm/tiny_obs_xl.c src_wasm/tiny_obs_vtrain.c src_wasm/wasm_libc.c
 
 echo "=== 2. Compiling xl_kernels_obs.xl -> C99 -> wasm/xl_kernels.wasm ==="
 python3 "$XLC" src_wasm/xl_kernels_obs.xl -o src_wasm/xl_kernels_xl.c
 clang "${WASM_FLAGS[@]}" -I src_wasm -I src_wasm/stubs -o wasm/xl_kernels.wasm src_wasm/xl_kernels_xl.c src_wasm/wasm_libc.c
 
 echo "=== 3. Compiling xeno_xvm_wasm.c (XBT1 + xeno_core.h XN27 + xeno_video_lazarus.h) -> wasm/xeno_xvm.wasm ==="
-clang "${WASM_FLAGS[@]}" -I src_wasm/stubs -I "$XENO_OSFS_CORE" -I "$XENO_VIDEO_DIR" \
+clang "${WASM_XVM_FLAGS[@]}" -I src_wasm/stubs -I "$XENO_OSFS_CORE" -I "$XENO_VIDEO_DIR" \
   -o wasm/xeno_xvm.wasm src_wasm/xeno_xvm_wasm.c
 
 echo "=== 4. Compiling xpv4_olap_wasm.c (XPv4 ABI + xenodb_omega.h) -> wasm/xpv4_olap.wasm ==="

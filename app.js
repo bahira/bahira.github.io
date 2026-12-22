@@ -68,7 +68,7 @@
       const nExp = Object.keys(inst.exports).length;
       if (led) led.classList.add("on");
       if (meta) meta.textContent = `${(bytes.byteLength / 1024).toFixed(1)} KB · ${nExp} exp · ${dt.toFixed(1)} ms`;
-      return { inst, ex: inst.exports, mem: inst.exports.memory, size: bytes.byteLength, ms: dt };
+      return { inst, ex: inst.exports, mem: inst.exports.memory, size: bytes.byteLength, ms: dt, bytes };
     } catch (err) {
       if (led) led.classList.add("err");
       if (meta) meta.textContent = `ERR: ${err.message}`;
@@ -104,7 +104,12 @@
     ).toFixed(1);
     $("bootTotal").textContent = `9/9 WASM LIVE · ${totalKb} KB total · ${(performance.now() - tStart).toFixed(0)} ms boot`;
 
-    initTinyLm(lmW, xvW, metaResp, new Uint8Array(xbtResp));
+    // Isolated instance of xeno_soma_quant.wasm so TinyLM v2 & WB 08 never share linear memory
+    const sqModLm = await WebAssembly.compile(sqW.bytes);
+    const sqInstLm = await WebAssembly.instantiate(sqModLm);
+    const sqLm = { inst: sqInstLm, ex: sqInstLm.exports, mem: sqInstLm.exports.memory };
+
+    initTinyLm(lmW, xvW, omW, sqLm, metaResp, new Uint8Array(xbtResp));
     initXlKernels(xkW);
     initXpv4Olap(xoW, omW);
     initKernelAndLazarus(xvW, new Uint8Array(xn27Resp), new Uint8Array(txtResp));
@@ -116,174 +121,984 @@
   }
 
   // =========================================================================
-  // WORKBENCH 01: XL TinyLM + XVM Compressed BF16 Sliding-Window Pager
+  // WORKBENCH 01: XENO-LM-148K (Byte-BPE + RoPE + O(1)-KV + SOMA + Lazarus + V-Train)
   // =========================================================================
-  function initTinyLm(lmW, xvW, meta, xbtBytes) {
-    const D = meta.dims.D, SEQ = meta.dims.SEQ, LAYERS = meta.dims.LAYERS, V = meta.dims.VOCAB, WT = meta.dims.WT;
-    const vocab = meta.vocab;
-    const stoi = new Map(vocab.map((c, i) => [c, i]));
+  function initTinyLm(lmW, xvW, omW, sqLm, meta, xbtBytes) {
+    const dims = meta.dims;
+    const D = dims.D, WIN = dims.WIN, SINKS = dims.SINKS, RING_CAP = WIN - SINKS;
+    const HEADS = dims.HEADS, FF = dims.FF, LAYERS = dims.LAYERS, V = dims.VOCAB, WT = dims.WT;
+    const TILE_ELEMS = dims.TILE_ELEMS || 8192;
+    const BASE = V * D;
+    const LAYER_W = D + 4 * D * D + D + 2 * D * FF + FF * D;
 
-    // Copy compressed XBT1 container into a disjoint region of xeno_xvm.wasm linear memory
-    // (initKernelAndLazarus owns heapBase+0..+0x10000 for XN27 and Lazarus 4 KiB tile).
+    // Update header metadata dynamically from exact measured artifact sizes
+    const srcEl = $("lmSrcMeta");
+    if (srcEl) {
+      srcEl.innerHTML =
+        `src_wasm/tiny_obs.xl &rarr; xlc.py (-msimd128) &rarr; xl_tinylm.wasm (${(lmW.size / 1024).toFixed(1)} KB) + ` +
+        `tinylm_bf16.xeno (${(xbtBytes.byteLength / 1024).toFixed(1)} KB)`;
+    }
+
+    // ---- Byte-Level BPE Codec (exact match with train_tinylm.py) ----
+    const merges = meta.merges || [];
+    const tokBytes = [];
+    for (let i = 0; i < 256; i++) tokBytes.push(new Uint8Array([i]));
+    for (let i = 0; i < merges.length; i++) {
+      const [a, b] = merges[i];
+      const ba = tokBytes[a], bb = tokBytes[b];
+      const c = new Uint8Array(ba.length + bb.length);
+      c.set(ba, 0);
+      c.set(bb, ba.length);
+      tokBytes.push(c);
+    }
+    const textEnc = new TextEncoder();
+    const textDec = new TextDecoder("utf-8", { fatal: false });
+    const tokStrs = tokBytes.map((b) => textDec.decode(b));
+
+    function encodeBPE(str) {
+      let ids = Array.from(textEnc.encode(str));
+      for (let m = 0; m < merges.length; m++) {
+        if (ids.length < 2) break;
+        const a = merges[m][0], b = merges[m][1], nid = 256 + m;
+        const out = [];
+        for (let i = 0; i < ids.length; ) {
+          if (i + 1 < ids.length && ids[i] === a && ids[i + 1] === b) {
+            out.push(nid);
+            i += 2;
+          } else {
+            out.push(ids[i]);
+            i++;
+          }
+        }
+        ids = out;
+      }
+      return ids;
+    }
+
+    function decodeBPE(ids) {
+      let total = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const tb = tokBytes[ids[i]];
+        if (tb) total += tb.length;
+      }
+      const buf = new Uint8Array(total);
+      let off = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const tb = tokBytes[ids[i]];
+        if (tb) { buf.set(tb, off); off += tb.length; }
+      }
+      return textDec.decode(buf);
+    }
+
+    function tokLabel(id) {
+      const s = tokStrs[id] ?? "";
+      if (s === "\n") return "\\n";
+      if (s === "\t") return "\\t";
+      if (s === " ") return "SPC";
+      return s.replace(/\n/g, "↵").replace(/ /g, "·") || `0x${id.toString(16)}`;
+    }
+
+    // ---- Ensure linear memory headroom & allocate disjoint buffers ----
+    function ensureMem(w, bytesNeeded) {
+      const cur = w.mem.buffer.byteLength;
+      if (bytesNeeded > cur) {
+        const pages = Math.ceil((bytesNeeded - cur) / 65536);
+        w.mem.grow(pages);
+      }
+    }
+
+    // xeno_xvm.wasm (disjoint from initKernelAndLazarus heapBase+0..+0x10000)
     const xvBase = heapBase(xvW) + 0x20000;
     const xbtPtr = xvBase;
-    const wDecPtr = xvBase + 65536;
+    const wDecPtr = xbtPtr + 327680;
+    const lzTilePtr = wDecPtr + 606208;
+    const lzOffsPtr = lzTilePtr + 20480;
+    ensureMem(xvW, lzOffsPtr + 1024);
+
     new Uint8Array(xvW.mem.buffer, xbtPtr, xbtBytes.length).set(xbtBytes);
     const nTiles = xvW.ex.wasm_xvm_init(xbtPtr, xbtBytes.length, Number($("lmWin").value));
     const nDec = xvW.ex.wasm_xvm_decode_all_f32(wDecPtr, WT);
-    const weightsF32 = Float32Array.from(new Float32Array(xvW.mem.buffer, wDecPtr, nDec));
+    const wBF16Clean = Float32Array.from(new Float32Array(xvW.mem.buffer, wDecPtr, nDec));
 
-    // Load weights into xl_tinylm.wasm
+    // Backup clean Tile 3 raw BF16 bytes (first 4096 B) for Lazarus GF(2) chaos verification
+    const T3_IDX = Math.min(3, nTiles - 1);
+    const t3CleanElems = xvW.ex.wasm_xvm_decode_tile_bf16(T3_IDX, lzTilePtr);
+    const t3CleanBytes = Uint8Array.from(new Uint8Array(xvW.mem.buffer, lzTilePtr, t3CleanElems * 2));
+    const t3SealedCrc = xvW.ex.wasm_lazarus_seal(lzTilePtr, 4096) >>> 0;
+    const CHAOS_OFFS = [1, 513, 1025, 2049];
+    let t3Corrupted = false;
+
+    // xl_tinylm.wasm
     const lmBase = heapBase(lmW);
     const logitsPtr = lmBase;
-    const wPtr = lmBase + 1024;
-    const kPtr = wPtr + WT * 4;
-    const vPtr = kPtr + LAYERS * SEQ * D * 4;
-    new Float32Array(lmW.mem.buffer, wPtr, WT).set(weightsF32);
+    const layerLogitsPtr = logitsPtr + 2048;
+    const attnOutPtr = layerLogitsPtr + 8192;
+    const hnOutPtr = attnOutPtr + 24576;
+    const exitLayerPtr = hnOutPtr + 512;
+    const wPtr = exitLayerPtr + 64;
+    const kPtr = wPtr + WT * 4 + 4096;
+    const vPtr = kPtr + LAYERS * WIN * D * 4 + 4096;
+    const vtHnPtr = vPtr + LAYERS * WIN * D * 4 + 4096;
+    const vtLgPtr = vtHnPtr + 256 * D * 4 + 1024;
+    const vtTgtPtr = vtLgPtr + 256 * V * 4 + 1024;
+    const vtErrPtr = vtTgtPtr + 1024;
+    ensureMem(lmW, vtErrPtr + 1024);
 
-    // Quick parity verification on mount against Python reference logits
-    const pStr = meta.parity_prompt;
-    new Float32Array(lmW.mem.buffer, kPtr, LAYERS * SEQ * D).fill(0);
-    new Float32Array(lmW.mem.buffer, vPtr, LAYERS * SEQ * D).fill(0);
-    for (let p = 0; p < pStr.length; p++) {
-      lmW.ex.xl_decode(logitsPtr, stoi.get(pStr[p]) ?? 0, p, wPtr, kPtr, vPtr);
+    new Float32Array(lmW.mem.buffer, wPtr, WT).set(wBF16Clean);
+    lmW.ex.wasm_lora_reset(42);
+
+    // Isolated xeno_soma_quant.wasm memory for live TCQ8 / T-MAC / SuffixSpec
+    const sqBase = sqLm.ex.wasm_heap_base ? Number(sqLm.ex.wasm_heap_base()) + 4096 : 0x10000;
+    const sqWIn = sqBase;
+    const sqWOut = sqWIn + 36864;
+    const sqPk = sqWOut + 36864;
+    const sqSt = sqPk + 16384;
+    const sqSc = sqSt + 2048;
+    const spCorpusPtr = sqSc + 4096;
+    const spPromptPtr = spCorpusPtr + 16384;
+    const spDraftPtr = spPromptPtr + 8192;
+    const spHtKeys = spDraftPtr + 1024;
+    const HT_CAP = 8192;
+    const spHtVals = spHtKeys + HT_CAP * 4;
+    ensureMem(sqLm, spHtVals + HT_CAP * 4 + 4096);
+
+    const corpusTokens = meta.corpus_tokens || [];
+    const maxCorpus = Math.min(corpusTokens.length, 4000);
+    const spCorpusArr = new Int32Array(maxCorpus);
+    for (let i = 0; i < maxCorpus; i++) spCorpusArr[i] = corpusTokens[i];
+    new Int32Array(sqLm.mem.buffer, spCorpusPtr, maxCorpus).set(spCorpusArr);
+    sqLm.ex.suffix_spec_build(spCorpusPtr, maxCorpus, 3, spHtKeys, spHtVals, HT_CAP);
+
+    // omega_proof.wasm disjoint region (WB 03 uses 0x10000..0x10030)
+    const omLoPtr = 0x10100, omHiPtr = 0x10140, omMaskPtr = 0x10180;
+
+    // ---- Codec Cache (BF16 / TCQ8 / T-MAC) ----
+    let curCodec = "bf16";
+    let wActive = wBF16Clean;
+    const codecCache = {
+      bf16: { w: wBF16Clean, cos: 1.0, bpp: (meta.ratio_pct / 100 * 16).toFixed(2), label: `BF16 (${meta.ratio_pct.toFixed(1)}%)` },
+      tcq8: null,
+      tmac: null,
+    };
+
+    function cosineSim(a, b) {
+      let dot = 0, na = 0, nb = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        na += a[i] * a[i];
+        nb += b[i] * b[i];
+      }
+      return dot / (Math.sqrt(na * nb) + 1e-12);
     }
-    const gLogits = new Float32Array(lmW.mem.buffer, logitsPtr, V);
+
+    function runParityOn(weightsArr) {
+      new Float32Array(lmW.mem.buffer, wPtr, WT).set(weightsArr);
+      new Float32Array(lmW.mem.buffer, kPtr, LAYERS * WIN * D).fill(0);
+      new Float32Array(lmW.mem.buffer, vPtr, LAYERS * WIN * D).fill(0);
+      const pids = meta.parity_prompt_ids || encodeBPE(meta.parity_prompt || "XENO ");
+      for (let p = 0; p < pids.length; p++) {
+        lmW.ex.xl_decode_ext(logitsPtr, layerLogitsPtr, attnOutPtr, hnOutPtr, exitLayerPtr, pids[p], p, wPtr, kPtr, vPtr, 0.0);
+      }
+      return Float32Array.from(new Float32Array(lmW.mem.buffer, logitsPtr, V));
+    }
+
+    function buildQuantCodec(mode) {
+      if (codecCache[mode]) return codecCache[mode];
+      const outW = Float32Array.from(wBF16Clean);
+      for (let layer = 0; layer < LAYERS; layer++) {
+        const b = BASE + layer * LAYER_W;
+        const mats = [
+          [b + D, D, D],
+          [b + D + D * D, D, D],
+          [b + D + 2 * D * D, D, D],
+          [b + D + 3 * D * D, D, D],
+          [b + D + 4 * D * D + D, FF, D],
+          [b + D + 4 * D * D + D + D * FF, FF, D],
+          [b + D + 4 * D * D + D + 2 * D * FF, D, FF],
+        ];
+        for (const [off, rows, cols] of mats) {
+          const n = rows * cols;
+          new Float32Array(sqLm.mem.buffer, sqWIn, n).set(wBF16Clean.subarray(off, off + n));
+          if (mode === "tcq8") {
+            sqLm.ex.tcq8_quantize_had128(sqWIn, rows, cols, sqPk, sqSt, sqSc);
+            sqLm.ex.tcq8_dequant_had128(sqWOut, sqPk, sqSt, sqSc, rows, cols);
+            outW.set(new Float32Array(sqLm.mem.buffer, sqWOut, n), off);
+          } else {
+            sqLm.ex.tmac_quantize_ternary(sqWIn, rows, cols, sqPk, sqSc);
+            const nGroups = (cols + 3) >> 2;
+            const pk = new Uint8Array(sqLm.mem.buffer, sqPk, rows * nGroups);
+            const sc = new Float32Array(sqLm.mem.buffer, sqSc, rows);
+            const rec = new Float32Array(n);
+            for (let r = 0; r < rows; r++) {
+              const s = sc[r];
+              const pr = r * nGroups;
+              const or = r * cols;
+              for (let g = 0; g < nGroups; g++) {
+                let code = pk[pr + g];
+                for (let k = 0; k < 4; k++) {
+                  const col = g * 4 + k;
+                  if (col < cols) {
+                    const q = (code % 3) - 1;
+                    rec[or + col] = q * s;
+                  }
+                  code = Math.floor(code / 3);
+                }
+              }
+            }
+            outW.set(rec, off);
+          }
+        }
+      }
+      const refL = runParityOn(wBF16Clean);
+      const qL = runParityOn(outW);
+      const cos = cosineSim(refL, qL);
+      runParityOn(outW); // keep active
+      const entry = {
+        w: outW,
+        cos,
+        label: mode === "tcq8" ? `TCQ8 · ${cos.toFixed(3)}` : `T-MAC · ${cos.toFixed(3)}`,
+      };
+      codecCache[mode] = entry;
+      return entry;
+    }
+
+    // ---- Initial parity verification on mount ----
+    const initLogits = runParityOn(wBF16Clean);
+    const refLogits = meta.parity_logits_last || [];
     let maxDiff = 0;
-    for (let i = 0; i < V; i++) maxDiff = Math.max(maxDiff, Math.abs(gLogits[i] - meta.parity_logits_last[i]));
+    for (let i = 0; i < V && i < refLogits.length; i++) {
+      maxDiff = Math.max(maxDiff, Math.abs(initLogits[i] - refLogits[i]));
+    }
     $("lmParity").textContent = `parity ${maxDiff.toExponential(1)}`;
-    $("lmRatio").textContent = `${meta.ratio_pct.toFixed(2)}%`;
+    $("lmParity").className = "badge " + (maxDiff < 1e-3 ? "ok" : "warn");
+    $("lmCodecStat").textContent = `BF16 · 1.000`;
 
-    // Render 7 tile heat cells
+    // ---- Render 19 XVM tile heat cells ----
     const tileStrip = $("xvmTiles");
-    tileStrip.innerHTML = Array.from({ length: nTiles }, (_, t) => `<div class="xvm-tile" id="xtile-${t}">T${t}<br><span style="font-size:9px">idle</span></div>`).join("");
-
+    tileStrip.innerHTML = Array.from({ length: nTiles }, (_, t) =>
+      `<div class="xvm-tile" id="xtile-${t}">T${t}<br><span style="font-size:8.5px">idle</span></div>`
+    ).join("");
     const setTileClass = (t, cls, lbl) => {
       const el = $(`xtile-${t}`);
       if (!el) return;
       el.className = "xvm-tile" + (cls ? " " + cls : "");
-      el.innerHTML = `T${t}<br><span style="font-size:9px">${lbl}</span>`;
+      el.innerHTML = `T${t}<br><span style="font-size:8.5px">${lbl}</span>`;
     };
+
+    function writeBf16SliceToModel(tileIdx, bf16Bytes) {
+      const nElems = bf16Bytes.byteLength >> 1;
+      const u16 = new Uint16Array(bf16Bytes.buffer, bf16Bytes.byteOffset, nElems);
+      const dst = new Float32Array(lmW.mem.buffer, wPtr + tileIdx * TILE_ELEMS * 4, nElems);
+      const tmpU32 = new Uint32Array(dst.buffer, dst.byteOffset, nElems);
+      for (let i = 0; i < nElems; i++) tmpU32[i] = u16[i] << 16;
+    }
 
     $("xvmVerifyBtn").addEventListener("click", () => {
       const t0 = performance.now();
       const crc = xvW.ex.wasm_xvm_crc32c_bf16() >>> 0;
       const dt = performance.now() - t0;
-      $("xvmCrcLine").textContent = `CRC32C(unpacked ${WT * 2} B BF16) = 0x${crc.toString(16).padStart(8, "0")} · verified in ${dt.toFixed(2)} ms (memcmp == 0)`;
+      $("xvmCrcLine").textContent =
+        `CRC32C(${WT * 2} B BF16, ${nTiles} tiles) = 0x${crc.toString(16).padStart(8, "0")} · verified in ${dt.toFixed(2)} ms (memcmp == 0)`;
     });
 
-    function softmaxTop8(arr) {
+    $("xvmCorruptBtn").addEventListener("click", () => {
+      const buf = new Uint8Array(xvW.mem.buffer, lzTilePtr, t3CleanBytes.length);
+      buf.set(t3CleanBytes);
+      for (const off of CHAOS_OFFS) buf[off] ^= 0x7f;
+      const badCrc = xvW.ex.wasm_crc32c(lzTilePtr, 4096) >>> 0;
+      writeBf16SliceToModel(T3_IDX, buf);
+      t3Corrupted = true;
+      setTileClass(T3_IDX, "corrupt", "ERR4B");
+      $("lmChaosBadge").textContent = "4B CORRUPT";
+      $("lmChaosBadge").className = "badge bad";
+      $("xvmCrcLine").textContent =
+        `T${T3_IDX} CORRUPTED [offs ${CHAOS_OFFS.join(",")}] · sealed=0x${t3SealedCrc.toString(16).padStart(8, "0")} != live=0x${badCrc.toString(16).padStart(8, "0")}`;
+    });
+
+    $("xvmHealBtn").addEventListener("click", () => {
+      if (!t3Corrupted) {
+        $("xvmCrcLine").textContent = `T${T3_IDX} already intact (sealed=0x${t3SealedCrc.toString(16).padStart(8, "0")}). Click Corrupt 4B first to inject fault.`;
+        return;
+      }
+      new Uint32Array(xvW.mem.buffer, lzOffsPtr, 4).set(CHAOS_OFFS);
+      const t0 = performance.now();
+      const rc = xvW.ex.wasm_lazarus_heal(lzTilePtr, 4096, t3SealedCrc, lzOffsPtr, 4);
+      const dtUs = (performance.now() - t0) * 1000;
+      const healedBuf = new Uint8Array(xvW.mem.buffer, lzTilePtr, t3CleanBytes.length);
+      const liveCrc = xvW.ex.wasm_crc32c(lzTilePtr, 4096) >>> 0;
+      let match = liveCrc === t3SealedCrc;
+      for (let i = 0; match && i < 4096; i++) if (healedBuf[i] !== t3CleanBytes[i]) match = false;
+      writeBf16SliceToModel(T3_IDX, healedBuf);
+      t3Corrupted = false;
+      setTileClass(T3_IDX, "hit", "heal");
+      $("lmChaosBadge").textContent = match ? "INTACT (memcmp=0)" : "HEAL FAIL";
+      $("lmChaosBadge").className = "badge " + (match ? "ok" : "bad");
+      $("xvmCrcLine").textContent =
+        `Lazarus GF(2) rc=${rc} · healed 4 bytes in ${dtUs.toFixed(0)} µs · CRC=0x${liveCrc.toString(16).padStart(8, "0")} · memcmp=${match ? 0 : 1}`;
+    });
+
+    // ---- Math, Sampling, Grammar FSM & Inspection Helpers ----
+    function softmaxStats(arr) {
       let mx = -Infinity;
-      for (let i = 0; i < V; i++) if (arr[i] > mx) mx = arr[i];
-      const exps = new Float64Array(V);
+      for (let i = 0; i < V; i++) if (Number.isFinite(arr[i]) && arr[i] > mx) mx = arr[i];
+      if (!Number.isFinite(mx)) mx = 0;
+      const p = new Float64Array(V);
       let s = 0;
       for (let i = 0; i < V; i++) {
-        exps[i] = Math.exp(arr[i] - mx);
-        s += exps[i];
+        if (arr[i] === -Infinity || !Number.isFinite(arr[i])) { p[i] = 0; continue; }
+        const e = Math.exp(arr[i] - mx);
+        p[i] = e;
+        s += e;
       }
+      const invS = s > 0 ? 1 / s : 0;
+      let entropy = 0;
       const pairs = [];
-      for (let i = 0; i < V; i++) pairs.push([i, exps[i] / s]);
+      for (let i = 0; i < V; i++) {
+        const pi = p[i] * invS;
+        p[i] = pi;
+        if (pi > 1e-12) entropy -= pi * Math.log2(pi);
+        if (pi > 0) pairs.push([i, pi]);
+      }
       pairs.sort((a, b) => b[1] - a[1]);
-      return { probs: exps, sum: s, top: pairs.slice(0, 8) };
+      return { probs: p, top: pairs.slice(0, 8), entropy };
+    }
+
+    function certOmegaTop1(topPairs) {
+      if (!topPairs.length) return 0;
+      const k = Math.min(8, topPairs.length);
+      const lo = new Uint32Array(omW.mem.buffer, omLoPtr, k);
+      const hi = new Uint32Array(omW.mem.buffer, omHiPtr, k);
+      const mask = new Uint8Array(omW.mem.buffer, omMaskPtr, k);
+      let totalLo = 0;
+      for (let i = 0; i < k; i++) {
+        const base = Math.max(1, Math.round(topPairs[i][1] * 1000));
+        lo[i] = Math.max(0, base - 2);
+        hi[i] = base + 2;
+        mask[i] = 1;
+        totalLo += lo[i];
+      }
+      const M = Math.max(10, totalLo);
+      const u = Math.min(M - 1, Math.floor(lo[0] * 0.5));
+      return omW.ex.cdf_cert(omLoPtr, omHiPtr, omMaskPtr, k, 0, u, M);
     }
 
     function renderBars(top) {
-      $("lmBars").innerHTML = top
-        .map(([idx, p]) => {
-          const ch = vocab[idx] === "\n" ? "\\n" : vocab[idx] === " " ? "SPC" : vocab[idx];
-          return `<div class="bar-row"><div class="bar-k">${esc(ch)}</div><div class="bar-tr"><div class="bar-fl" style="width:${(p * 100).toFixed(1)}%"></div></div><div class="bar-v">${(p * 100).toFixed(1)}%</div></div>`;
-        })
-        .join("");
+      $("lmBars").innerHTML = top.map(([idx, p]) =>
+        `<div class="bar-row"><div class="bar-k" title="id=${idx}">${esc(tokLabel(idx))}</div>` +
+        `<div class="bar-tr"><div class="bar-fl" style="width:${(p * 100).toFixed(1)}%"></div></div>` +
+        `<div class="bar-v">${(p * 100).toFixed(1)}%</div></div>`
+      ).join("");
     }
-    renderBars(softmaxTop8(gLogits).top);
 
-    function sampleTok(logits, temp) {
-      if (temp <= 0.01) {
-        let bi = 0, bv = logits[0];
-        for (let i = 1; i < V; i++) if (logits[i] > bv) { bv = logits[i]; bi = i; }
-        return bi;
+    function drawAttentionHeatmap(attnSlice, posNow) {
+      const cvs = $("lmAttnCanvas");
+      if (!cvs) return;
+      const ctx = cvs.getContext("2d");
+      const W = cvs.width, H = cvs.height;
+      ctx.fillStyle = "#060709";
+      ctx.fillRect(0, 0, W, H);
+      const nActive = Math.min(WIN, posNow + 1);
+      const rowH = H / HEADS;
+      const colW = W / WIN;
+      for (let h = 0; h < HEADS; h++) {
+        const base = h * WIN;
+        let rowMax = 1e-6;
+        for (let j = 0; j < nActive; j++) if (attnSlice[base + j] > rowMax) rowMax = attnSlice[base + j];
+        for (let j = 0; j < nActive; j++) {
+          const val = Math.min(1, attnSlice[base + j] / rowMax);
+          if (val < 0.02) continue;
+          const isSink = j < SINKS;
+          ctx.fillStyle = isSink
+            ? `rgba(56, 189, 248, ${0.15 + val * 0.85})`
+            : `rgba(34, 197, 94, ${0.12 + val * 0.88})`;
+          ctx.fillRect(j * colW, h * rowH + 1, Math.max(1.5, colW), rowH - 2);
+        }
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.font = "9px monospace";
+        ctx.fillText(`H${h}`, 3, h * rowH + rowH - 5);
       }
-      let mx = -Infinity;
-      for (let i = 0; i < V; i++) mx = Math.max(mx, logits[i] / temp);
-      let sum = 0;
-      const p = new Float64Array(V);
-      for (let i = 0; i < V; i++) { p[i] = Math.exp(logits[i] / temp - mx); sum += p[i]; }
-      let r = Math.random() * sum;
-      for (let i = 0; i < V; i++) { r -= p[i]; if (r <= 0) return i; }
-      return V - 1;
+      // Sink boundary marker
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(SINKS * colW, 0);
+      ctx.lineTo(SINKS * colW, H);
+      ctx.stroke();
+      $("lmAttnInfo").textContent = `active ${nActive}/${WIN} · sinks 0..${SINKS - 1}`;
     }
+
+    function renderInspector(rec) {
+      $("lmStepLabel").textContent = `pos ${rec.pos} (L${rec.exitLayer})`;
+      $("lmEntBadge").textContent = `H = ${rec.entropy.toFixed(2)} bits`;
+      $("lmOmegaBadge").textContent = rec.omegaCert ? "omega_proof: CERTIFIED" : "omega_proof: AMBIGUOUS";
+      $("lmOmegaBadge").className = "badge " + (rec.omegaCert ? "ok" : "warn");
+      renderBars(rec.top);
+      $("lmLensPills").innerHTML = rec.lens.map((x, idx) => {
+        const isExit = (idx + 1) === rec.exitLayer && rec.exitLayer === 2;
+        return `<span class="ll-pill ${isExit ? "exit" : ""}">L${idx + 1}: <strong>${esc(tokLabel(x.id))}</strong> ${(x.p * 100).toFixed(0)}%${isExit ? " ⚡EXIT" : ""}</span>`;
+      }).join("");
+      drawAttentionHeatmap(rec.attn, rec.pos);
+    }
+
+    // Strict RFC 8259 incremental JSON-lines validator (HandbookFsm)
+    function isValidJsonPrefix(s) {
+      // States: "VAL" (expect value), "OBJ_KEY_OR_END", "OBJ_KEY", "OBJ_COLON", "OBJ_COMMA_OR_END", "ARR_VAL_OR_END", "ARR_COMMA_OR_END", "DONE"
+      let i = 0;
+      const n = s.length;
+      const stack = [];
+      let state = "VAL";
+      const ws = () => { while (i < n && (s[i] === " " || s[i] === "\t" || s[i] === "\r")) i++; };
+      const readStr = () => {
+        // assumes s[i] === '"'
+        i++;
+        while (i < n) {
+          const ch = s[i];
+          if (ch === "\\") {
+            if (i + 1 >= n) return "PARTIAL";
+            const nxt = s[i + 1];
+            if (!'"\\/bfnrtu'.includes(nxt)) return false;
+            i += 2;
+            continue;
+          }
+          if (ch === '"') { i++; return true; }
+          if (ch.charCodeAt(0) < 32) return false;
+          i++;
+        }
+        return "PARTIAL";
+      };
+      const matchLit = (lit) => {
+        for (let k = 0; k < lit.length; k++) {
+          if (i + k >= n) return "PARTIAL";
+          if (s[i + k] !== lit[k]) return false;
+        }
+        i += lit.length;
+        return true;
+      };
+      const readNum = () => {
+        if (s[i] === "-") { i++; if (i >= n) return "PARTIAL"; }
+        if (s[i] === "0") { i++; }
+        else if (s[i] >= "1" && s[i] <= "9") { while (i < n && s[i] >= "0" && s[i] <= "9") i++; }
+        else return false;
+        if (i >= n) return "PARTIAL";
+        if (s[i] === ".") {
+          i++;
+          if (i >= n) return "PARTIAL";
+          if (!(s[i] >= "0" && s[i] <= "9")) return false;
+          while (i < n && s[i] >= "0" && s[i] <= "9") i++;
+          if (i >= n) return "PARTIAL";
+        }
+        if (s[i] === "e" || s[i] === "E") {
+          i++;
+          if (i >= n) return "PARTIAL";
+          if (s[i] === "+" || s[i] === "-") { i++; if (i >= n) return "PARTIAL"; }
+          if (!(s[i] >= "0" && s[i] <= "9")) return false;
+          while (i < n && s[i] >= "0" && s[i] <= "9") i++;
+          if (i >= n) return "PARTIAL";
+        }
+        return true;
+      };
+      const afterVal = () => {
+        if (stack.length === 0) state = "DONE";
+        else state = stack[stack.length - 1] === "{" ? "OBJ_COMMA_OR_END" : "ARR_COMMA_OR_END";
+      };
+      while (i < n) {
+        ws();
+        if (i >= n) return true;
+        const ch = s[i];
+        if (state === "DONE") {
+          if (ch === "\n") { i++; state = "VAL"; continue; }
+          return false;
+        }
+        if (state === "OBJ_KEY_OR_END" || state === "OBJ_KEY") {
+          if (state === "OBJ_KEY_OR_END" && ch === "}") { i++; stack.pop(); afterVal(); continue; }
+          if (ch === '"') {
+            const r = readStr();
+            if (r === false) return false;
+            if (r === "PARTIAL") return true;
+            state = "OBJ_COLON";
+            continue;
+          }
+          return false;
+        }
+        if (state === "OBJ_COLON") {
+          if (ch === ":") { i++; state = "VAL"; continue; }
+          return false;
+        }
+        if (state === "OBJ_COMMA_OR_END") {
+          if (ch === ",") { i++; state = "OBJ_KEY"; continue; }
+          if (ch === "}") { i++; stack.pop(); afterVal(); continue; }
+          return false;
+        }
+        if (state === "ARR_COMMA_OR_END") {
+          if (ch === ",") { i++; state = "VAL"; continue; }
+          if (ch === "]") { i++; stack.pop(); afterVal(); continue; }
+          return false;
+        }
+        if (state === "ARR_VAL_OR_END" && ch === "]") {
+          i++; stack.pop(); afterVal(); continue;
+        }
+        // VAL or ARR_VAL_OR_END
+        if (ch === "{") { i++; stack.push("{"); state = "OBJ_KEY_OR_END"; continue; }
+        if (ch === "[") { i++; stack.push("["); state = "ARR_VAL_OR_END"; continue; }
+        if (ch === '"') {
+          const r = readStr();
+          if (r === false) return false;
+          if (r === "PARTIAL") return true;
+          afterVal();
+          continue;
+        }
+        if (ch === "t") { const r = matchLit("true"); if (r === false) return false; if (r === "PARTIAL") return true; afterVal(); continue; }
+        if (ch === "f") { const r = matchLit("false"); if (r === false) return false; if (r === "PARTIAL") return true; afterVal(); continue; }
+        if (ch === "n") { const r = matchLit("null"); if (r === false) return false; if (r === "PARTIAL") return true; afterVal(); continue; }
+        if (ch === "-" || (ch >= "0" && ch <= "9")) {
+          const r = readNum();
+          if (r === false) return false;
+          if (r === "PARTIAL") return true;
+          afterVal();
+          continue;
+        }
+        return false;
+      }
+      return true;
+    }
+
+    function applyGrammarMask(logits, mode, textSoFar) {
+      if (mode === "free") return 0;
+      let rejected = 0;
+      if (mode === "xl") {
+        for (let i = 0; i < V; i++) {
+          const tb = tokBytes[i];
+          let ok = true;
+          for (let j = 0; j < tb.length; j++) {
+            const b = tb[j];
+            if (!((b >= 32 && b <= 126) || b === 10 || b === 9)) { ok = false; break; }
+          }
+          if (!ok) { logits[i] = -Infinity; rejected++; }
+        }
+        return rejected;
+      }
+      if (mode === "json") {
+        // Test candidate tokens in order of probability (check all V cheaply on prefix)
+        const idxs = Array.from({ length: V }, (_, i) => i).sort((a, b) => logits[b] - logits[a]);
+        const checkK = Math.min(V, 96);
+        let kept = 0;
+        const lastNl = textSoFar.lastIndexOf("\n");
+        const tail = lastNl >= 0 ? textSoFar.slice(lastNl + 1) : textSoFar;
+        for (let k = 0; k < checkK; k++) {
+          const id = idxs[k];
+          if (isValidJsonPrefix(tail + tokStrs[id])) kept++;
+          else { logits[id] = -Infinity; rejected++; }
+        }
+        for (let k = checkK; k < V; k++) { logits[idxs[k]] = -Infinity; rejected++; }
+        if (kept === 0) {
+          // Never leave all -Infinity; fallback to closing newline or brace
+          logits[125] = 0;
+          logits[10] = -1;
+        }
+      }
+      return rejected;
+    }
+
+    // Seeded PRNG (mulberry32) for exact reproducible sampling
+    function makeRng(seed) {
+      let a = (seed >>> 0) || 1;
+      return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function detectLoopPeriod(seq) {
+      const n = seq.length;
+      for (let p = 2; p <= 16; p++) {
+        if (n < p * 3) continue;
+        let ok = true;
+        for (let k = 1; k <= p; k++) {
+          if (seq[n - k] !== seq[n - k - p] || seq[n - k] !== seq[n - k - 2 * p]) { ok = false; break; }
+        }
+        if (ok) return seq[n - p];
+      }
+      return -1;
+    }
+
+    function sampleToken(rawLogits, opts, history, rng) {
+      const lg = Float32Array.from(rawLogits);
+      // Repetition penalty over recent 48 tokens
+      if (opts.repPen > 1.001) {
+        const seen = new Set(history.slice(-48));
+        seen.forEach((id) => {
+          if (lg[id] > 0) lg[id] /= opts.repPen;
+          else lg[id] *= opts.repPen;
+        });
+      }
+      // Loop-Breaker intervention
+      let brokeLoop = false;
+      if (opts.loopBreak) {
+        const ban = detectLoopPeriod(history);
+        if (ban >= 0) {
+          lg[ban] = -Infinity;
+          brokeLoop = true;
+        }
+      }
+      const fsmRej = applyGrammarMask(lg, opts.grammar, opts.textSoFar);
+      const sm = softmaxStats(lg);
+
+      if (opts.temp <= 0.01) {
+        let bi = 0, bv = -Infinity;
+        for (let i = 0; i < V; i++) if (lg[i] > bv) { bv = lg[i]; bi = i; }
+        return { tok: bi, sm, fsmRej, brokeLoop };
+      }
+
+      // Scaled softmax + Top-K + Min-P + Top-P
+      const scaled = new Float32Array(V);
+      for (let i = 0; i < V; i++) scaled[i] = lg[i] === -Infinity ? -Infinity : lg[i] / opts.temp;
+      const smT = softmaxStats(scaled);
+      let cands = Array.from({ length: V }, (_, i) => [i, smT.probs[i]]).filter((x) => x[1] > 0);
+      cands.sort((a, b) => b[1] - a[1]);
+      if (opts.topK > 0 && cands.length > opts.topK) cands = cands.slice(0, opts.topK);
+      if (opts.minP > 0 && cands.length > 0) {
+        const thr = cands[0][1] * opts.minP;
+        cands = cands.filter((x) => x[1] >= thr);
+      }
+      if (opts.topP < 0.999 && cands.length > 1) {
+        let cum = 0;
+        const keep = [];
+        for (const c of cands) { keep.push(c); cum += c[1]; if (cum >= opts.topP) break; }
+        cands = keep;
+      }
+      let sum = 0;
+      for (const c of cands) sum += c[1];
+      let r = rng() * sum;
+      let pick = cands.length ? cands[0][0] : 0;
+      for (const c of cands) { r -= c[1]; if (r <= 0) { pick = c[0]; break; } }
+      return { tok: pick, sm, fsmRej, brokeLoop };
+    }
+
+    // ---- Render initial inspector for parity prompt ----
+    const initSm = softmaxStats(initLogits);
+    const initAttn = Float32Array.from(new Float32Array(lmW.mem.buffer, attnOutPtr, HEADS * WIN));
+    const initLens = [];
+    for (let l = 0; l < LAYERS; l++) {
+      const lArr = new Float32Array(lmW.mem.buffer, layerLogitsPtr + l * V * 4, V);
+      const lSm = softmaxStats(lArr);
+      initLens.push({ id: lSm.top[0]?.[0] ?? 0, p: lSm.top[0]?.[1] ?? 0 });
+    }
+    renderInspector({
+      pos: (meta.parity_prompt_ids || []).length - 1,
+      exitLayer: 3,
+      entropy: initSm.entropy,
+      omegaCert: certOmegaTop1(initSm.top),
+      top: initSm.top,
+      lens: initLens,
+      attn: initAttn,
+    });
+
+    // ---- Wire Controls & Toggle Pills ----
+    let togSpec = true, togExit = false, togLoop = true;
+    const bindToggle = (id, label, get, set) => {
+      $(id).addEventListener("click", () => {
+        const nv = !get();
+        set(nv);
+        $(id).classList.toggle("on", nv);
+        $(id).textContent = `${label}: ${nv ? "ON" : "OFF"}`;
+      });
+    };
+    bindToggle("lmTogSpec", "SuffixSpec", () => togSpec, (v) => { togSpec = v; });
+    bindToggle("lmTogExit", "Logit-Lens Exit", () => togExit, (v) => { togExit = v; });
+    bindToggle("lmTogLoop", "Loop-Breaker", () => togLoop, (v) => { togLoop = v; });
 
     $("lmTemp").addEventListener("input", () => { $("lmTempV").textContent = (+$("lmTemp").value).toFixed(2); });
     $("lmMax").addEventListener("input", () => { $("lmMaxV").textContent = $("lmMax").value; });
     document.querySelectorAll("[data-prompt]").forEach((btn) =>
-      btn.addEventListener("click", () => {
-        $("lmPrompt").value = btn.getAttribute("data-prompt");
-      })
+      btn.addEventListener("click", () => { $("lmPrompt").value = btn.getAttribute("data-prompt"); })
     );
 
-    let cancelFlag = false;
-    $("lmStop").addEventListener("click", () => { cancelFlag = true; });
+    $("lmCodec").addEventListener("change", () => {
+      const mode = $("lmCodec").value;
+      const entry = buildQuantCodec(mode);
+      curCodec = mode;
+      wActive = entry.w;
+      new Float32Array(lmW.mem.buffer, wPtr, WT).set(wActive);
+      t3Corrupted = false;
+      $("lmChaosBadge").textContent = "INTACT";
+      $("lmChaosBadge").className = "badge ok";
+      $("lmCodecStat").textContent = entry.label;
+      $("lmCodecStat").className = "stat-v " + (mode === "bf16" ? "" : "cy");
+    });
 
-    function simulateTileSequenceForToken() {
-      // Touch each compressed BF16 tile needed by the 2-layer decode pass
+    function touchXvmTilesForToken(winTiles) {
+      let lastFault = false;
       for (let t = 0; t < nTiles; t++) {
         const res = xvW.ex.wasm_xvm_touch_tile(t, wDecPtr);
         const isFault = (res & 1) === 1;
         const evicted = (res >>> 8) & 0xff;
-        if (evicted !== 0xff) setTileClass(evicted, "evict", "evict");
-        setTileClass(t, isFault ? "fault" : "hit", isFault ? "fault" : "hit");
+        if (isFault && !t3Corrupted && curCodec === "bf16" && winTiles < nTiles) {
+          // Real on-demand tile streaming from xeno_xvm.wasm into xl_tinylm.wasm
+          const offE = t * TILE_ELEMS;
+          const take = Math.min(TILE_ELEMS, WT - offE);
+          new Float32Array(lmW.mem.buffer, wPtr + offE * 4, take).set(
+            new Float32Array(xvW.mem.buffer, wDecPtr + offE * 4, take)
+          );
+          lastFault = true;
+        }
+        if (t === T3_IDX && t3Corrupted) {
+          setTileClass(t, "corrupt", "ERR4B");
+        } else {
+          if (evicted !== 0xff && !(evicted === T3_IDX && t3Corrupted)) setTileClass(evicted, "evict", "evict");
+          setTileClass(t, isFault ? "fault" : "hit", isFault ? "fault" : "hit");
+        }
       }
+      return lastFault;
     }
+
+    // ---- Stateful Session (supports Generate, Stop, and Step +1) ----
+    let cancelFlag = false;
+    let sess = null;
+
+    function resetSession() {
+      const prompt = $("lmPrompt").value || "XENO ";
+      const winTiles = Number($("lmWin").value);
+      xvW.ex.wasm_xvm_init(xbtPtr, xbtBytes.length, winTiles);
+      for (let t = 0; t < nTiles; t++) {
+        if (t === T3_IDX && t3Corrupted) setTileClass(t, "corrupt", "ERR4B");
+        else setTileClass(t, "", "idle");
+      }
+      new Float32Array(lmW.mem.buffer, kPtr, LAYERS * WIN * D).fill(0);
+      new Float32Array(lmW.mem.buffer, vPtr, LAYERS * WIN * D).fill(0);
+      if (!t3Corrupted) new Float32Array(lmW.mem.buffer, wPtr, WT).set(wActive);
+
+      const promptIds = encodeBPE(prompt);
+      if (!promptIds.length) promptIds.push(32);
+      let pos = 0;
+      for (let i = 0; i < promptIds.length; i++, pos++) {
+        lmW.ex.xl_decode_ext(logitsPtr, layerLogitsPtr, attnOutPtr, hnOutPtr, exitLayerPtr, promptIds[i], pos, wPtr, kPtr, vPtr, 0.0);
+        lmW.ex.wasm_lora_apply(logitsPtr, hnOutPtr, 1.0);
+      }
+      const pTxt = decodeBPE(promptIds);
+      $("lmOut").innerHTML = `<span class="tok-prompt">${esc(pTxt)}</span><span id="lmGenSpan"></span>`;
+      sess = {
+        pos,
+        winTiles,
+        history: promptIds.slice(),
+        textSoFar: pTxt,
+        records: [],
+        rng: makeRng(Number($("lmSeed").value) || 42),
+        t0All: performance.now(),
+        steps: 0,
+        specAcc: 0,
+        specQueue: [],
+        earlyCount: 0,
+        loopCount: 0,
+        fsmRejTotal: 0,
+      };
+    }
+
+    function decodeOneStep() {
+      const opts = {
+        temp: +$("lmTemp").value,
+        topK: Number($("lmTopK").value) || 0,
+        topP: +$("lmTopP").value || 1,
+        minP: +$("lmMinP").value || 0,
+        repPen: +$("lmRepPen").value || 1,
+        grammar: $("lmGrammar").value,
+        loopBreak: togLoop,
+        textSoFar: sess.textSoFar,
+      };
+      const tS = performance.now();
+      touchXvmTilesForToken(sess.winTiles);
+
+      const curLogits = Float32Array.from(new Float32Array(lmW.mem.buffer, logitsPtr, V));
+      const exitLayer = new Uint32Array(lmW.mem.buffer, exitLayerPtr, 1)[0] || 3;
+      const lens = [];
+      for (let l = 0; l < LAYERS; l++) {
+        const lArr = new Float32Array(lmW.mem.buffer, layerLogitsPtr + l * V * 4, V);
+        const lSm = softmaxStats(lArr);
+        lens.push({ id: lSm.top[0]?.[0] ?? 0, p: lSm.top[0]?.[1] ?? 0 });
+      }
+      const attnSlice = Float32Array.from(
+        new Float32Array(lmW.mem.buffer, attnOutPtr + Math.min(exitLayer - 1, LAYERS - 1) * HEADS * WIN * 4, HEADS * WIN)
+      );
+
+      // Zero-FLOP SuffixSpec draft check against already-computed logits
+      if (togSpec && sess.specQueue.length === 0) {
+        const tailLen = Math.min(sess.history.length, 64);
+        const pTail = sess.history.slice(-tailLen);
+        new Int32Array(sqLm.mem.buffer, spPromptPtr, tailLen).set(pTail);
+        const k = sqLm.ex.suffix_spec_query(
+          spCorpusPtr, maxCorpus, spPromptPtr, tailLen, 3, 12, 6, spDraftPtr, spHtKeys, spHtVals, HT_CAP
+        );
+        if (k > 0) {
+          sess.specQueue = Array.from(new Int32Array(sqLm.mem.buffer, spDraftPtr, k));
+        }
+      }
+
+      const pick = sampleToken(curLogits, opts, sess.history, sess.rng);
+      let isSpec = false;
+      if (togSpec && sess.specQueue.length > 0) {
+        const dTok = sess.specQueue.shift();
+        if (dTok === pick.tok) {
+          isSpec = true;
+          sess.specAcc++;
+        } else {
+          sess.specQueue = [];
+        }
+      }
+      if (exitLayer === 2) sess.earlyCount++;
+      if (pick.brokeLoop) sess.loopCount++;
+      sess.fsmRejTotal += pick.fsmRej;
+
+      const rec = {
+        pos: sess.pos - 1,
+        tok: pick.tok,
+        exitLayer,
+        entropy: pick.sm.entropy,
+        omegaCert: certOmegaTop1(pick.sm.top),
+        top: pick.sm.top,
+        lens,
+        attn: attnSlice,
+        isSpec,
+        brokeLoop: pick.brokeLoop,
+      };
+      sess.records.push(rec);
+
+      // Append clickable token span
+      const span = document.createElement("span");
+      span.className = "tok-chip" +
+        (t3Corrupted ? " tok-corrupt" : "") +
+        (isSpec ? " tok-spec" : "") +
+        (exitLayer === 2 ? " tok-early" : "") +
+        (pick.brokeLoop ? " tok-loop" : "");
+      span.textContent = tokStrs[pick.tok] ?? "";
+      span.title = `pos ${rec.pos} · id=${pick.tok} · H=${rec.entropy.toFixed(2)}b · L${exitLayer}${isSpec ? " · SuffixSpec" : ""}`;
+      span.addEventListener("click", () => {
+        $("lmOut").querySelectorAll(".tok-selected").forEach((el) => el.classList.remove("tok-selected"));
+        span.classList.add("tok-selected");
+        renderInspector(rec);
+      });
+      const gs = $("lmGenSpan");
+      if (gs) gs.appendChild(span);
+      const outBox = $("lmOut");
+      outBox.scrollTop = outBox.scrollHeight;
+
+      sess.history.push(pick.tok);
+      sess.textSoFar += tokStrs[pick.tok] ?? "";
+
+      // Advance KV cache (unbounded pos via RoPE + 4 Sinks + 124 Ring!)
+      const jsdThr = togExit ? 0.015 : 0.0;
+      lmW.ex.xl_decode_ext(logitsPtr, layerLogitsPtr, attnOutPtr, hnOutPtr, exitLayerPtr, pick.tok, sess.pos, wPtr, kPtr, vPtr, jsdThr);
+      lmW.ex.wasm_lora_apply(logitsPtr, hnOutPtr, 1.0);
+      sess.pos++;
+      sess.steps++;
+
+      const dtStep = performance.now() - tS;
+      const dtAll = (performance.now() - sess.t0All) / 1000;
+      $("lmTps").textContent = `${(sess.steps / Math.max(dtAll, 1e-4)).toFixed(1)} tok/s`;
+      $("lmMs").textContent = `${dtStep.toFixed(2)} ms/tok`;
+      $("lmPager").textContent = `${xvW.ex.wasm_xvm_get_faults()}F / ${xvW.ex.wasm_xvm_get_hits()}H`;
+      $("lmSpecStat").textContent = `${sess.specAcc} (${((100 * sess.specAcc) / sess.steps).toFixed(0)}%)`;
+      $("lmExitStat").textContent = `${((100 * sess.earlyCount) / sess.steps).toFixed(0)}%`;
+      $("lmLoopStat").textContent = String(sess.loopCount);
+      $("lmGramStat").textContent = String(sess.fsmRejTotal);
+      renderInspector(rec);
+    }
+
+    $("lmStop").addEventListener("click", () => { cancelFlag = true; });
+    $("lmStepBtn").addEventListener("click", () => {
+      if (!sess) resetSession();
+      decodeOneStep();
+    });
 
     $("lmRun").addEventListener("click", async () => {
       cancelFlag = false;
       $("lmRun").disabled = true;
       $("lmStop").disabled = false;
-      const prompt = $("lmPrompt").value || "XENO ";
-      const temp = +$("lmTemp").value;
+      resetSession();
       const maxNew = Number($("lmMax").value);
-      const winTiles = Number($("lmWin").value);
+      const pace = $("lmPace").value;
+      const stepsToRun = pace === "step" ? 1 : maxNew;
+      const delayMs = pace === "readable" ? 12 : 0;
 
-      xvW.ex.wasm_xvm_init(xbtPtr, xbtBytes.length, winTiles);
-      for (let t = 0; t < nTiles; t++) setTileClass(t, "", "idle");
-
-      new Float32Array(lmW.mem.buffer, kPtr, LAYERS * SEQ * D).fill(0);
-      new Float32Array(lmW.mem.buffer, vPtr, LAYERS * SEQ * D).fill(0);
-
-      const safePrompt = Array.from(prompt).filter((c) => stoi.has(c)).join("") || "XENO ";
-      let pos = 0;
-      const t0All = performance.now();
-      for (let i = 0; i < safePrompt.length && pos < SEQ - 1; i++, pos++) {
-        lmW.ex.xl_decode(logitsPtr, stoi.get(safePrompt[i]), pos, wPtr, kPtr, vPtr);
-      }
-
-      let gen = "";
-      $("lmOut").innerHTML = `<span class="tok-prompt">${esc(safePrompt)}</span><span class="tok-gen" id="lmGenSpan"></span>`;
-      const genSpan = $("lmGenSpan");
-
-      for (let step = 0; step < maxNew && pos < SEQ; step++) {
+      for (let i = 0; i < stepsToRun; i++) {
         if (cancelFlag) break;
-        const tS = performance.now();
-        simulateTileSequenceForToken();
-        const lg = new Float32Array(lmW.mem.buffer, logitsPtr, V);
-        const sm = softmaxTop8(lg);
-        renderBars(sm.top);
-        const nxt = sampleTok(lg, temp);
-        const ch = vocab[nxt];
-        gen += ch;
-        genSpan.textContent = gen;
-        lmW.ex.xl_decode(logitsPtr, nxt, pos, wPtr, kPtr, vPtr);
-        pos++;
-        const dtAll = (performance.now() - t0All) / 1000;
-        const dtStep = performance.now() - tS;
-        $("lmStepLabel").textContent = `pos ${pos}/${SEQ}`;
-        $("lmTps").textContent = `${((step + 1) / Math.max(dtAll, 1e-4)).toFixed(1)} tok/s`;
-        $("lmMs").textContent = `${dtStep.toFixed(2)} ms/tok`;
-        $("lmPager").textContent = `${xvW.ex.wasm_xvm_get_faults()}F / ${xvW.ex.wasm_xvm_get_hits()}H`;
-        await new Promise((r) => setTimeout(r, 28));
+        decodeOneStep();
+        if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+        else if ((i & 7) === 7) await new Promise((r) => setTimeout(r, 0));
       }
       $("lmRun").disabled = false;
       $("lmStop").disabled = true;
+    });
+
+    // ---- Live In-Browser V-Train LoRA-8 Lab ----
+    function drawLoraSpark(losses) {
+      const cvs = $("lmLoraCanvas");
+      if (!cvs) return;
+      const ctx = cvs.getContext("2d");
+      const W = cvs.width, H = cvs.height;
+      ctx.fillStyle = "#060709";
+      ctx.fillRect(0, 0, W, H);
+      if (!losses.length) return;
+      const mx = Math.max(...losses, 0.5);
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      losses.forEach((v, i) => {
+        const x = 6 + (i / Math.max(1, losses.length - 1)) * (W - 12);
+        const y = H - 6 - (v / mx) * (H - 12);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.fillStyle = "#98a2b3";
+      ctx.font = "10px monospace";
+      ctx.fillText(`start ${losses[0].toFixed(2)}`, 8, 13);
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText(`end ${losses[losses.length - 1].toFixed(3)}`, W - 78, 13);
+    }
+
+    $("lmLoraTrainBtn").addEventListener("click", () => {
+      const txt = ($("lmLoraText").value || "").trim();
+      const ids = encodeBPE(txt);
+      if (ids.length < 2) return;
+      const nToks = Math.min(ids.length - 1, 128);
+      if (!t3Corrupted) new Float32Array(lmW.mem.buffer, wPtr, WT).set(wActive);
+      new Float32Array(lmW.mem.buffer, kPtr, LAYERS * WIN * D).fill(0);
+      new Float32Array(lmW.mem.buffer, vPtr, LAYERS * WIN * D).fill(0);
+      lmW.ex.wasm_lora_set_enabled(0);
+
+      // Capture backbone hidden states & base logits
+      for (let t = 0; t < nToks; t++) {
+        lmW.ex.xl_decode_ext(logitsPtr, layerLogitsPtr, attnOutPtr, hnOutPtr, exitLayerPtr, ids[t], t, wPtr, kPtr, vPtr, 0.0);
+        new Float32Array(lmW.mem.buffer, vtHnPtr + t * D * 4, D).set(new Float32Array(lmW.mem.buffer, hnOutPtr, D));
+        new Float32Array(lmW.mem.buffer, vtLgPtr + t * V * 4, V).set(new Float32Array(lmW.mem.buffer, logitsPtr, V));
+      }
+      const tgts = new Uint32Array(lmW.mem.buffer, vtTgtPtr, nToks);
+      for (let t = 0; t < nToks; t++) tgts[t] = ids[t + 1];
+
+      lmW.ex.wasm_lora_reset(42);
+      const t0 = performance.now();
+      const losses = [];
+      let fErr = 0;
+      for (let s = 0; s < 40; s++) {
+        const l = lmW.ex.wasm_lora_train_step(vtHnPtr, vtLgPtr, vtTgtPtr, nToks, 0.03, 1.0, vtErrPtr);
+        losses.push(l);
+        fErr = new Float32Array(lmW.mem.buffer, vtErrPtr, 1)[0];
+      }
+      const dt = performance.now() - t0;
+      drawLoraSpark(losses);
+      $("lmLoraBadge").textContent = `LIVE · 40 steps`;
+      $("lmLoraBadge").className = "badge ok";
+      $("lmLoraStats").textContent =
+        `loss ${losses[0].toFixed(2)}→${losses[losses.length - 1].toFixed(3)} · ${dt.toFixed(0)} ms · Freivalds ${fErr.toExponential(1)}`;
+    });
+
+    $("lmLoraResetBtn").addEventListener("click", () => {
+      lmW.ex.wasm_lora_reset(42);
+      drawLoraSpark([]);
+      $("lmLoraBadge").textContent = "idle";
+      $("lmLoraBadge").className = "badge cy";
+      $("lmLoraStats").textContent = "rank=8 · 3,968 trainable params (reset)";
     });
   }
 

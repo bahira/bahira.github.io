@@ -1,28 +1,28 @@
-// tiny_obs.xl — Real character-level decoder-only Transformer in XL (xeno-lang v1.4.2)
-// Compiled by xlc.py -> C99 -> clang --target=wasm32 -> wasm/xl_tinylm.wasm
-// Weights are served in-browser by xeno_xvm.wasm from lossless tinylm_bf16.xeno.
-//
-// Architecture:
-//   VOCAB=64, SEQ=48, D=32, HEADS=2, HD=16, FF=64, LAYERS=2
-//   Pre-norm RMSNorm -> Causal Multi-Head Attention (KV cache) -> Residual
-//   Pre-norm RMSNorm -> SwiGLU MLP -> Residual -> Final RMSNorm -> LM Head
-// Total params: 30,560 BF16 values (61,120 B raw -> compressed in tinylm_bf16.xeno)
+// tiny_obs.xl — XENO-LM-148K: Byte-BPE RoPE Decoder-only Transformer in XL v1.6
+// Features:
+//   - VOCAB=384 (256 UTF-8 bytes + 128 BPE merges), tied embeddings (W_lm == W_emb)
+//   - D=64, HEADS=4, HD=16, FF=128, LAYERS=3 -> 147,904 BF16 params (no learned POS table)
+//   - RoPE (theta=10000.0) + O(1)-KV Attention Sinks (4 sinks + 124 ring = 128 window)
+//   - Logit-Lens layer-by-layer projection + true JSD Early-Exit (skip Layer 2)
+//   - Per-head attention weight export for live 4-head Attention Heatmap
+// Compiled by xlc.py -> C99 -> clang --target=wasm32 -msimd128 -> wasm/xl_tinylm.wasm
 
-const SEQ: usize = 48
-const D: usize = 32
-const HEADS: usize = 2
+const VOCAB: usize = 384
+const D: usize = 64
+const HEADS: usize = 4
 const HD: usize = D / HEADS
-const FF: usize = 64
-const VOCAB: usize = 72
-const LAYERS: usize = 2
+const HALF_HD: usize = HD / 2
+const FF: usize = 128
+const LAYERS: usize = 3
+const SINKS: usize = 4
+const WIN: usize = 128
+const RING_CAP: usize = WIN - SINKS
 
 const EMB: usize = VOCAB * D
-const POS: usize = EMB
-const BASE: usize = POS + SEQ * D
+const BASE: usize = EMB
 const LAYER_W: usize = D + 4 * D * D + D + 2 * D * FF + FF * D
 const NORM: usize = BASE + LAYERS * LAYER_W
-const LM: usize = NORM + D
-const WT: usize = LM + VOCAB * D
+const WT: usize = NORM + D
 
 fn matvec<M: usize, N: usize>(out: f32[M], w: f32[WT], off: usize, x: f32[N]) -> void {
   for i in 0..M {
@@ -39,15 +39,77 @@ fn rmsnorm_row(out: f32[D], x: f32[D], w: f32[WT], goff: usize) -> void {
   for d in 0..D { out[d] = x[d] / rs * w[goff + d] }
 }
 
-fn attn_decode(out: f32[D], q: f32[D], k_cache: f32[LAYERS][SEQ][D],
-               v_cache: f32[LAYERS][SEQ][D], layer: usize, pos: usize) -> void {
-  let s: f32[SEQ]
+fn rope_apply_head(vec: f32[D], ho: usize, pos: usize) -> void {
+  let freq: f32 = 1.0
+  let inv_step: f32 = 0.31622776601683794
+  for i in 0..HALF_HD {
+    let ang: f32 = f32(pos) * freq
+    let c: f32 = cos(ang)
+    let s: f32 = sin(ang)
+    let x0: f32 = vec[ho + 2 * i]
+    let x1: f32 = vec[ho + 2 * i + 1]
+    vec[ho + 2 * i] = x0 * c - x1 * s
+    vec[ho + 2 * i + 1] = x0 * s + x1 * c
+    freq = freq * inv_step
+  }
+}
+
+fn rope_apply_vec(vec: f32[D], pos: usize) -> void {
+  for hh in 0..HEADS {
+    rope_apply_head(vec, hh * HD, pos)
+  }
+}
+
+fn jsd_and_maxp(p_logits: f32[VOCAB], q_logits: f32[VOCAB], out_stats: f32[2]) -> void {
+  let pmx: f32 = -1e30
+  let qmx: f32 = -1e30
+  for i in 0..VOCAB {
+    if p_logits[i] > pmx { pmx = p_logits[i] }
+    if q_logits[i] > qmx { qmx = q_logits[i] }
+  }
+  let psum: f32 = 0.0
+  let qsum: f32 = 0.0
+  let pe: f32[VOCAB]
+  let qe: f32[VOCAB]
+  for i in 0..VOCAB {
+    let ep: f32 = exp_fast(p_logits[i] - pmx)
+    let eq: f32 = exp_fast(q_logits[i] - qmx)
+    pe[i] = ep
+    qe[i] = eq
+    psum += ep
+    qsum += eq
+  }
+  let jsd: f32 = 0.0
+  let maxp: f32 = 0.0
+  let inv_p: f32 = 1.0 / psum
+  let inv_q: f32 = 1.0 / qsum
+  let eps: f32 = 1e-12
+  for i in 0..VOCAB {
+    let p: f32 = pe[i] * inv_p
+    let q: f32 = qe[i] * inv_q
+    if q > maxp { maxp = q }
+    let m: f32 = 0.5 * (p + q)
+    if p > eps { jsd += 0.5 * p * log(p / (m + eps)) }
+    if q > eps { jsd += 0.5 * q * log(q / (m + eps)) }
+  }
+  out_stats[0] = jsd
+  out_stats[1] = maxp
+}
+
+fn attn_decode(out: f32[D], q: f32[D], k_cache: f32[LAYERS][WIN][D],
+               v_cache: f32[LAYERS][WIN][D], attn_out: f32[LAYERS][HEADS][WIN],
+               layer: usize, pos: usize) -> void {
+  let s: f32[WIN]
   let scale: f32 = 1.0 / sqrt(f32(HD))
+  let n_active: usize = WIN
+  if pos + 1 < WIN { n_active = pos + 1 }
+  let inv_step: f32 = 0.31622776601683794
+
   for hh in 0..HEADS {
     let ho: usize = hh * HD
     let mx: f32 = -1e30
-    for j in 0..SEQ {
-      if j <= pos {
+    for j in 0..WIN {
+      if j < n_active {
         let acc: f32 = 0.0
         for d in 0..HD { acc += q[ho + d] * k_cache[layer, j, ho + d] }
         let sc: f32 = acc * scale
@@ -58,8 +120,8 @@ fn attn_decode(out: f32[D], q: f32[D], k_cache: f32[LAYERS][SEQ][D],
       }
     }
     let sum: f32 = 0.0
-    for j in 0..SEQ {
-      if j <= pos {
+    for j in 0..WIN {
+      if j < n_active {
         let e: f32 = exp_fast(s[j] - mx)
         s[j] = e
         sum += e
@@ -67,19 +129,45 @@ fn attn_decode(out: f32[D], q: f32[D], k_cache: f32[LAYERS][SEQ][D],
         s[j] = 0.0
       }
     }
+    let inv_sum: f32 = 1.0 / sum
+    for j in 0..WIN {
+      let w_ij: f32 = s[j] * inv_sum
+      s[j] = w_ij
+      attn_out[layer, hh, j] = w_ij
+    }
     for d in 0..HD {
       let o: f32 = 0.0
-      for j in 0..SEQ { o += s[j] * v_cache[layer, j, ho + d] }
-      out[ho + d] = o / sum
+      for j in 0..WIN { o += s[j] * v_cache[layer, j, ho + d] }
+      out[ho + d] = o
     }
   }
 }
 
 @export
-fn decode(logits: f32[VOCAB], token: usize, pos: usize, w: f32[WT],
-          k_cache: f32[LAYERS][SEQ][D], v_cache: f32[LAYERS][SEQ][D]) -> void {
+fn decode_ext(logits: f32[VOCAB],
+              layer_logits: f32[LAYERS][VOCAB],
+              attn_out: f32[LAYERS][HEADS][WIN],
+              hn_out: f32[D],
+              exit_layer_out: u32[1],
+              token: usize,
+              pos: usize,
+              w: f32[WT],
+              k_cache: f32[LAYERS][WIN][D],
+              v_cache: f32[LAYERS][WIN][D],
+              jsd_thresh: f32) -> void {
   let h: f32[D]
-  for d in 0..D { h[d] = w[token * D + d] + w[POS + pos * D + d] }
+  for d in 0..D { h[d] = w[token * D + d] }
+
+  let slot: usize = pos
+  if pos >= SINKS {
+    slot = SINKS + ((pos - SINKS) % RING_CAP)
+  }
+
+  let l0_lg: f32[VOCAB]
+  let l1_lg: f32[VOCAB]
+  let cur_lg: f32[VOCAB]
+  let hn_tmp: f32[D]
+  let stats: f32[2]
 
   for layer in 0..LAYERS {
     let b: usize = BASE + layer * LAYER_W
@@ -100,13 +188,17 @@ fn decode(logits: f32[VOCAB], token: usize, pos: usize, w: f32[WT],
     matvec(q, w, qoff, n)
     matvec(k, w, koff, n)
     matvec(v, w, voff, n)
+
+    rope_apply_vec(q, pos)
+    rope_apply_vec(k, pos)
+
     for d in 0..D {
-      k_cache[layer, pos, d] = k[d]
-      v_cache[layer, pos, d] = v[d]
+      k_cache[layer, slot, d] = k[d]
+      v_cache[layer, slot, d] = v[d]
     }
 
     let a: f32[D]
-    attn_decode(a, q, k_cache, v_cache, layer, pos)
+    attn_decode(a, q, k_cache, v_cache, attn_out, layer, pos)
     let o: f32[D]
     matvec(o, w, ooff, a)
     for d in 0..D { h[d] += o[d] }
@@ -123,9 +215,44 @@ fn decode(logits: f32[VOCAB], token: usize, pos: usize, w: f32[WT],
     let m: f32[D]
     matvec(m, w, doff, g)
     for d in 0..D { h[d] += m[d] }
+
+    // Logit-Lens projection using final RMSNorm and tied W_emb (offset 0)
+    let emb_off: usize = 0
+    rmsnorm_row(hn_tmp, h, w, NORM)
+    matvec(cur_lg, w, emb_off, hn_tmp)
+    for vv in 0..VOCAB {
+      layer_logits[layer, vv] = cur_lg[vv]
+      if layer == 0 { l0_lg[vv] = cur_lg[vv] }
+      if layer == 1 { l1_lg[vv] = cur_lg[vv] }
+    }
+
+    if layer == 1 {
+      if jsd_thresh > 0.0 {
+        jsd_and_maxp(l0_lg, l1_lg, stats)
+        if stats[0] < jsd_thresh {
+          if stats[1] >= 0.92 {
+            // Keep Layer 2 KV cache slot populated (proxy from Layer 1) to avoid zero-KV holes
+            for d in 0..D {
+              k_cache[2, slot, d] = k_cache[1, slot, d]
+              v_cache[2, slot, d] = v_cache[1, slot, d]
+            }
+            for vv in 0..VOCAB {
+              layer_logits[2, vv] = l1_lg[vv]
+              logits[vv] = l1_lg[vv]
+            }
+            for hh in 0..HEADS {
+              for jj in 0..WIN { attn_out[2, hh, jj] = attn_out[1, hh, jj] }
+            }
+            for d in 0..D { hn_out[d] = hn_tmp[d] }
+            exit_layer_out[0] = 2
+            return
+          }
+        }
+      }
+    }
   }
 
-  let hn: f32[D]
-  rmsnorm_row(hn, h, w, NORM)
-  matvec(logits, w, LM, hn)
+  for vv in 0..VOCAB { logits[vv] = cur_lg[vv] }
+  for d in 0..D { hn_out[d] = hn_tmp[d] }
+  exit_layer_out[0] = 3
 }

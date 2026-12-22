@@ -113,8 +113,8 @@ WASM_EXPORT int32_t wasm_lazarus_heal(
 }
 
 /* ---- XBT1 Lossless BF16 Tiled Decoder + Bounded Sliding-Window XVM Pager ---- */
-#define XVM_MAX_TILES 32
-#define XVM_MAX_WIN   16
+#define XVM_MAX_TILES 64
+#define XVM_MAX_WIN   32
 
 static const uint8_t *g_xbt = NULL;
 static uint32_t g_xbt_len = 0;
@@ -148,7 +148,7 @@ static int decode_xbt1_tile_bf16(uint32_t tile_idx, uint16_t *out_bf16) {
     uint32_t off = rd_u32(g_xbt + toff);
     uint32_t blen = rd_u32(g_xbt + toff + 4u);
     uint32_t m = rd_u32(g_xbt + toff + 8u);
-    if (off + blen > g_xbt_len || blen < 17u) return -1;
+    if (m > 8192u || off + blen > g_xbt_len || blen < 17u) return -1;
 
     const uint8_t *lut = g_xbt + off;
     uint16_t n_exc = rd_u16(g_xbt + off + 15u);
@@ -220,7 +220,7 @@ WASM_EXPORT int32_t wasm_xvm_touch_tile(uint32_t tile_idx, float *out_all_f32) {
     g_faults++;
 
     if (out_all_f32) {
-        static uint16_t tmp_bf16[4096];
+        static uint16_t tmp_bf16[8192];
         int got = decode_xbt1_tile_bf16(tile_idx, tmp_bf16);
         if (got < 0) return -2;
         uint32_t base = tile_idx * g_tile_elems;
@@ -235,9 +235,14 @@ WASM_EXPORT int32_t wasm_xvm_touch_tile(uint32_t tile_idx, float *out_all_f32) {
     return (int32_t)((ev_byte << 8) | 1u);
 }
 
+WASM_EXPORT int32_t wasm_xvm_decode_tile_bf16(uint32_t tile_idx, uint16_t *out_bf16) {
+    if (!out_bf16) return -1;
+    return decode_xbt1_tile_bf16(tile_idx, out_bf16);
+}
+
 WASM_EXPORT uint32_t wasm_xvm_decode_all_f32(float *out_f32, uint32_t max_elems) {
     if (!out_f32 || max_elems < g_n_params) return 0u;
-    static uint16_t tmp_bf16[4096];
+    static uint16_t tmp_bf16[8192];
     uint32_t written = 0;
     for (uint32_t t = 0; t < g_n_tiles; t++) {
         int got = decode_xbt1_tile_bf16(t, tmp_bf16);
@@ -253,7 +258,7 @@ WASM_EXPORT uint32_t wasm_xvm_decode_all_f32(float *out_f32, uint32_t max_elems)
 }
 
 WASM_EXPORT uint32_t wasm_xvm_crc32c_bf16(void) {
-    static uint16_t tmp_bf16[4096];
+    static uint16_t tmp_bf16[8192];
     uint32_t crc = 0xFFFFFFFFu;
     for (uint32_t t = 0; t < g_n_tiles; t++) {
         int got = decode_xbt1_tile_bf16(t, tmp_bf16);
