@@ -74,4 +74,4 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 - WB 10 executes B1, B2, B4, B5, B6, B7, B8, and B9 directly in browser `wasm32`; native AVX-512F / OpenMP / Lean 4 proofs live in `bahira/xeno-arch`.
 - Browser modules use `wasm32 -msimd128` (no AVX-512 / CUDA). Native hardware benchmarks are documented in each linked repository.
 - Lazarus GF(2) (`xvl_heal_at()` / `xib4_lazarus_heal_at_dual()`) requires known byte offsets and uniquely repairs up to 4 corrupted bytes per page; 5+ byte faults return `-2`.
-- Zero external CDN dependencies. Strict clean-room (zero `MITNC-1.0` code copied). `bahira/Vaektor` remains `UNLICENSED`.
+- Zero external CDN dependencies. Strict clean-room (zero `MITNC-1.0` code copied). `bahira/Vaektor`, `bahira/xpv4-quantum-d128`, and `bahira/xeno-arch` use `AGPL-3.0-only` (dual-licensed Commercial where noted).
