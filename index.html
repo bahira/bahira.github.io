@@ -690,7 +690,7 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
           <li><strong>WASM vs native SIMD:</strong> In-browser modules use <code>wasm32 -msimd128</code> (no AVX-512/CUDA); native throughput figures (e.g. <code>4.7 GB/s asm v7</code>, <code>299.38 GG/s SPUR-TERNLOG</code>, <code>10.04 GB/s SSE4.2 CRC32C</code>) come from x86-64 / CI logs linked in each repo.</li>
           <li><strong>Lazarus GF(2) bound:</strong> <code>xvl_heal_at()</code> / <code>xib4_lazarus_heal_at_dual()</code> need known byte offsets and uniquely repair up to 4 corrupted bytes per page; 5+ byte faults return <code>-2</code>.</li>
           <li><strong>Uniform dense control:</strong> On unstructured uniform data, <code>XPv4</code> / <code>XENO-DB</code> / B2 Tropical branch-and-bound prune ~0% and fall back cleanly to exact scan.</li>
-          <li><strong>Licenses:</strong> Core XENO repos are MIT / Apache-2.0; <code>bahira/Vaektor</code>, <code>bahira/xpv4-quantum-d128</code>, and <code>bahira/xeno-arch</code> use <code>AGPL-3.0-only</code> (dual-licensed Commercial where noted). Strict clean-room (zero <code>MITNC-1.0</code> code copied).</li>
+          <li><strong>Licenses:</strong> XENO repos are MIT (with <code>omega-inference</code> under Apache-2.0; zero AGPL). Strict clean-room (zero <code>MITNC-1.0</code> code copied).</li>
         </ul>
       </div>
 
