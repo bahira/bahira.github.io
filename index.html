@@ -682,6 +682,24 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
         </div>
       </section>
 
+      <!-- Certified DGX Spark (GB10 sm_121) Models — Levier-IA -->
+      <section class="wb" id="levier-models">
+        <div class="wb-head">
+          <h2 class="wb-title">Certified DGX Spark (<code>GB10 sm_121</code>) Models &mdash; <a href="https://huggingface.co/Levier-IA" target="_blank" rel="noopener noreferrer">Levier-IA</a></h2>
+          <span class="wb-src">Hugging Face &middot; GitHub <a href="https://github.com/Levier-IA" target="_blank" rel="noopener noreferrer">Levier-IA</a></span>
+        </div>
+        <div class="wb-body tbl-wrap" style="padding:0">
+          <table>
+            <thead><tr><th>Model Card (HF)</th><th>License</th><th class="num">Key Verified Result</th><th>Hardware</th></tr></thead>
+            <tbody>
+              <tr><td><a href="https://huggingface.co/Levier-IA/Qwen4-35B-A3B-XENO-v7e4" target="_blank" rel="noopener noreferrer">Qwen4-35B-A3B-XENO-v7e4</a></td><td>Apache-2.0</td><td class="num">75.45 GB (66.39%) &middot; 38.586 GB/s &middot; 448.75 tok/s @ x8 &middot; 0/1,466 mismatch</td><td>1&times; GB10</td></tr>
+              <tr><td><a href="https://huggingface.co/Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-XENO" target="_blank" rel="noopener noreferrer">DeepSeek-V4.1-Flash-1214-DERISKED-XENO</a></td><td>MIT</td><td class="num">XNT1 66.36% + XNF8 81.84% (-36.81 GB) &middot; 48.85 tok/s (97.55 @ C=4) &middot; 1M ctx</td><td>2&times; GB10 TP=2</td></tr>
+              <tr><td><a href="https://huggingface.co/Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-One-Spark-XENO" target="_blank" rel="noopener noreferrer">DeepSeek-V4.1-Flash-1214-DERISKED-One-Spark-XENO</a></td><td>MIT</td><td class="num">1.55 bpw EXL3 + XNT1 69.30% + XNF8 v1.1 (-37.66 GB) &middot; 1,633.95 tok/s pp32K &middot; 75.17 @ C=4</td><td>1&times; GB10</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div class="limits-box">
         <h3>Honest Limits</h3>
         <ul>
@@ -697,6 +715,8 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
       <footer>
         <div>XENO Silicon Studio &middot; 14 Zero-Import WASM Modules &middot; Updated <code>2026-12-25</code> &middot; Zero external CDN</div>
         <div>
+          <a href="https://bahira.github.io/bahira/">Monograph &amp; Index</a> &middot;
+          <a href="https://huggingface.co/Levier-IA" target="_blank" rel="noopener noreferrer">HF Levier-IA</a> &middot;
           <a href="https://github.com/bahira">github.com/bahira</a> &middot;
           <a href="https://github.com/bahira/.github">Shift-Left Engine</a> &middot;
           <a href="https://ko-fi.com/bahira">Ko-fi</a>
