@@ -84,7 +84,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 
 ## Recent Ecosystem Updates
 
-- **2026-12-26:** `bahira/superspear` (`a84f217`, CI `51885379747` `7/7 PASS`: `40.06×` 4T Rust `evolve`, `6.62×–14.32×` IEEE C99 / BF16 RNE, Top 10 C99/WASM headers, 24-kernel 0-import WASM32 SIMD128 Pro pack, 15 MCP tools, [Master Infographic](https://bahira.github.io/superspear/#infographic)).
+- **2026-12-26:** `bahira/xeno` (`1b242b1`, GB10 `sm_121` ULTRA-SPEED v2 `GO=25` `1,412.92 GB/s` Q4 / `304.669 us` `lm_head` / `CSA2 448+64` `368 B/tok` `-37.0%` UMA, T4 `sm_75` `335.45 tok/s` `9.421×`, 5-repo synergies `S1–S4` `3953/3953`, `Q2-H8` CUDA `unverified_no_gpu` + 2× DGX Spark `DeepSeek-V4.1` runbook); `bahira/superspear` (`a84f217`, CI `51885379747` `7/7 PASS`: `40.06×` 4T Rust `evolve`, `6.62×–14.32×` IEEE C99 / BF16 RNE, Top 10 C99/WASM headers, 24-kernel 0-import WASM32 SIMD128 Pro pack, 15 MCP tools, [Master Infographic](https://bahira.github.io/superspear/#infographic)).
 - **2026-12-25 (afternoon):** `bahira/xeno` (`4439995`, **FITQ 2.0** C99/AVX2 + GB10 `dp4a`), `bahira/xeno-serve-bench` (`2145466`, live GB10 `XPv4` `13.40×` + real EXL3 shootout `TCQ8` `0.33×–0.83×` `NO-GO`), `bahira/xeno-lang` (`928045e`, `@pure`/`@soa`/`@certified` + BMC/zero-alloc), `bahira/xeno-osfs` (`3dc5217`, XVM v6 zero-alloc inspector), `bahira/experiments` (`212ccd5`, `10/10 TOP10-VAGUE2`).
 - **2026-12-25:** `bahira/xeno-lang` (`3d2946e`, `@packed`/`@warp_reduce`/`@kulisch`/`--cuda-graph`/0-import `wasm32 -msimd128`), `bahira/xeno-video` (`a8b8851`, `.xv v2` `51.53/139.58 MiB/s`), `bahira/xeno-osfs` (`a3feb39`, `v0.2.0`, `XVM v6`), `bahira/xeno` (`ccc6b80`), and `bahira/.github` (`a076a82`, 20-site parity).
 - **2026-12-22:** `bahira/xeno` (`d1fb295`, CI `50974683457` `9/9 PASS` incl. `macos-arm64`, `SimpleLoop`, `DS41-Fast`), `bahira/xeno-lang` (`7b77e49`, Persistent Mode v2.0 + `XVM v5`), `bahira/SpearVM` (`5c5c8ba`, `LoopedMiniLM`, DFlash2, LFlash), `bahira/superspear` ([PULSE v2 Observatory](https://bahira.github.io/superspear/dashboard.html)), `bahira/xeno-audit-cli` (`f315a5b`, `7/7` pytest), and `bahira/brainlab` (`038fc42`, `29/29` pytest).
@@ -102,7 +102,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 | Repository | Layer | Live GitHub Pages |
 | :--- | :--- | :--- |
 | **[`bahira/bahira.github.io`](https://github.com/bahira/bahira.github.io)** | Central Silicon Studio Hub (14 zero-import WASMs) | **[bahira.github.io](https://bahira.github.io/)** |
-| **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16`, **`FITQ 2.0`**, `DS41-Fast`, `SimpleLoop` `LoopKV`, CUDA | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
+| **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16`, `FITQ 2.0`, `ULTRA-SPEED v2` (GB10), `CSA2`, `S1–S4` | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
 | **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL v1.6.0` (`@packed`, `@warp_reduce`, `@kulisch`, `@pure/@soa/@certified`, `wasm32`) | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
 | **[`bahira/xeno-osfs`](https://github.com/bahira/xeno-osfs)** | Transparent VFS (`LD_PRELOAD` / Win32 IAT) & `XVM v1`–`v6` zero-alloc | **[bahira.github.io/xeno-osfs](https://bahira.github.io/xeno-osfs/)** |
 | **[`bahira/SpearVM`](https://github.com/bahira/SpearVM)** | CPU SIMD math, `SPUR-TERNLOG` W^X JIT, DFlash2 & LFlash | **[bahira.github.io/SpearVM](https://bahira.github.io/SpearVM/)** |
