@@ -84,6 +84,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 
 ## Recent Ecosystem Updates
 
+- **2026-12-26:** `bahira/superspear` (`a84f217`, CI `51885379747` `7/7 PASS`: `40.06×` 4T Rust `evolve`, `6.62×–14.32×` IEEE C99 / BF16 RNE, Top 10 C99/WASM headers, 24-kernel 0-import WASM32 SIMD128 Pro pack, 15 MCP tools, [Master Infographic](https://bahira.github.io/superspear/#infographic)).
 - **2026-12-25 (afternoon):** `bahira/xeno` (`4439995`, **FITQ 2.0** C99/AVX2 + GB10 `dp4a`), `bahira/xeno-serve-bench` (`2145466`, live GB10 `XPv4` `13.40×` + real EXL3 shootout `TCQ8` `0.33×–0.83×` `NO-GO`), `bahira/xeno-lang` (`928045e`, `@pure`/`@soa`/`@certified` + BMC/zero-alloc), `bahira/xeno-osfs` (`3dc5217`, XVM v6 zero-alloc inspector), `bahira/experiments` (`212ccd5`, `10/10 TOP10-VAGUE2`).
 - **2026-12-25:** `bahira/xeno-lang` (`3d2946e`, `@packed`/`@warp_reduce`/`@kulisch`/`--cuda-graph`/0-import `wasm32 -msimd128`), `bahira/xeno-video` (`a8b8851`, `.xv v2` `51.53/139.58 MiB/s`), `bahira/xeno-osfs` (`a3feb39`, `v0.2.0`, `XVM v6`), `bahira/xeno` (`ccc6b80`), and `bahira/.github` (`a076a82`, 20-site parity).
 - **2026-12-22:** `bahira/xeno` (`d1fb295`, CI `50974683457` `9/9 PASS` incl. `macos-arm64`, `SimpleLoop`, `DS41-Fast`), `bahira/xeno-lang` (`7b77e49`, Persistent Mode v2.0 + `XVM v5`), `bahira/SpearVM` (`5c5c8ba`, `LoopedMiniLM`, DFlash2, LFlash), `bahira/superspear` ([PULSE v2 Observatory](https://bahira.github.io/superspear/dashboard.html)), `bahira/xeno-audit-cli` (`f315a5b`, `7/7` pytest), and `bahira/brainlab` (`038fc42`, `29/29` pytest).
@@ -113,7 +114,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 | **[`bahira/xeno-jepa`](https://github.com/bahira/xeno-jepa)** | BF16 JEPA + `S4` block-SO(3) + `S5` certified rollouts | **[bahira.github.io/xeno-jepa](https://bahira.github.io/xeno-jepa/)** |
 | **[`bahira/xeno-video`](https://github.com/bahira/xeno-video)** | `.xv v2` (`I-LZ`/`P-LZ`), `XSV1 v2`, `S6` GF(2) self-healing | **[bahira.github.io/xeno-video](https://bahira.github.io/xeno-video/)** |
 | **[`bahira/xeno-db`](https://github.com/bahira/xeno-db)** | Columnar OLAP + `S7` exact `TOP-K` + `S8 PLATO-DB` | **[bahira.github.io/xeno-db](https://bahira.github.io/xeno-db/)** |
-| **[`bahira/superspear`](https://github.com/bahira/superspear)** | Symbolic regression (`143` kernels / `90` fast slots) + PULSE v2 | **[bahira.github.io/superspear](https://bahira.github.io/superspear/)** |
+| **[`bahira/superspear`](https://github.com/bahira/superspear)** | Symbolic regression (`143` kernels / `90` fast slots, `40.06×` 4T, 24 WASM SIMD128) + PULSE v2 | **[bahira.github.io/superspear](https://bahira.github.io/superspear/)** |
 | **[`bahira/experiments`](https://github.com/bahira/experiments)** | Open lab, `10/10 TOP10-VAGUE2` & Paper 1 track (`TMLR`/`ICML 2027`) | **[bahira.github.io/experiments](https://bahira.github.io/experiments/)** |
 | **[`bahira/xeno-showcase`](https://github.com/bahira/xeno-showcase)** | Public showcase — every claim with raw command/stdout | **[bahira.github.io/xeno-showcase](https://bahira.github.io/xeno-showcase/)** |
 | **[`bahira/xeno-audit-cli`](https://github.com/bahira/xeno-audit-cli)** | Readiness audit & receipt-grounding hard-veto CLI | **[bahira.github.io/xeno-audit-cli](https://bahira.github.io/xeno-audit-cli/)** |
