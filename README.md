@@ -7,7 +7,7 @@
 [![Shift-Left](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml/badge.svg)](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml)
 [![Live Lab](https://img.shields.io/badge/GitHub%20Pages-Live%20Studio-22c55e?logo=github)](https://bahira.github.io/)
 [![WASM32](https://img.shields.io/badge/WASM32-14%20Modules%20%C2%B7%200%20Imports-6fe7d2)](https://bahira.github.io/)
-[![Observatory](https://img.shields.io/badge/Observatory-20--Site%20Parity-58a6ff?logo=github)](https://github.com/bahira/.github)
+[![Observatory](https://img.shields.io/badge/Observatory-22--Site%20Parity-58a6ff?logo=github)](https://github.com/bahira/.github)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/bahira)
 
@@ -17,7 +17,7 @@
 
 ---
 
-Central interactive hub for the **XENO 20-Site Ecosystem Observatory**. Every module in `wasm/` is compiled freestanding (`WebAssembly.Module.imports(mod).length === 0`) and executes directly in your browser with zero CDN dependencies.
+Central interactive hub for the **XENO 22-Site Ecosystem Observatory**. Every module in `wasm/` is compiled freestanding (`WebAssembly.Module.imports(mod).length === 0`) and executes directly in your browser with zero CDN dependencies.
 
 ## Architecture
 
@@ -84,6 +84,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 
 ## Recent Ecosystem Updates
 
+- **2026-12-28:** `bahira/xeno` (PR #118 `34cae22`: BITBUCKET/GIGA-1B entropy auto-tuners & cross-platform OS CSPRNG; `ef02828`: 34 Lean 4 theorems `0 sorry`; `98af292`: `Kulisch92`, `BF16->M61` Freivalds, `core/xeno_algebraic_jewels.h`; PRs #116/#117 `51d0be2`/`f1fc9ee`: zero-SDK ProjFS & `xeno_win_boost.ps1`); `bahira/xeno-lang` (PR #60 `e00793b`: `xlc --facts` signed receipts, `@no_alloc`/`@no_io`/`@prop` static capabilities + shrinking); `bahira/Vaektor` (PR #17 `92f165b`: core ESM `SE(3)` MITM `q ~ -q` + MCP tool #35 `vaektor_se3_mitm_search`, `72/72` pass, `301/301` checksums); `bahira/xeno-db` (PR #3 `0862d96`: `DISK_SVD` general-rank quadratic Dinkelbach `96.09%` pruned & exact MMR diversity); `bahira/xeno-algebraic-jewels` added to Observatory (`https://bahira.github.io/xeno-algebraic-jewels/`).
 - **2026-12-26:** `bahira/xeno` (`1b242b1`, GB10 `sm_121` ULTRA-SPEED v2 `GO=25` `1,412.92 GB/s` Q4 / `304.669 us` `lm_head` / `CSA2 448+64` `368 B/tok` `-37.0%` UMA, T4 `sm_75` `335.45 tok/s` `9.421×`, 5-repo synergies `S1–S4` `3953/3953`, `Q2-H8` CUDA `unverified_no_gpu` + 2× DGX Spark `DeepSeek-V4.1` runbook); `bahira/superspear` (`a84f217`, CI `51885379747` `7/7 PASS`: `40.06×` 4T Rust `evolve`, `6.62×–14.32×` IEEE C99 / BF16 RNE, Top 10 C99/WASM headers, 24-kernel 0-import WASM32 SIMD128 Pro pack, 15 MCP tools, [Master Infographic](https://bahira.github.io/superspear/#infographic)).
 - **2026-12-25 (afternoon):** `bahira/xeno` (`4439995`, **FITQ 2.0** C99/AVX2 + GB10 `dp4a`), `bahira/xeno-serve-bench` (`2145466`, live GB10 `XPv4` `13.40×` + real EXL3 shootout `TCQ8` `0.33×–0.83×` `NO-GO`), `bahira/xeno-lang` (`928045e`, `@pure`/`@soa`/`@certified` + BMC/zero-alloc), `bahira/xeno-osfs` (`3dc5217`, XVM v6 zero-alloc inspector), `bahira/experiments` (`212ccd5`, `10/10 TOP10-VAGUE2`).
 - **2026-12-25:** `bahira/xeno-lang` (`3d2946e`, `@packed`/`@warp_reduce`/`@kulisch`/`--cuda-graph`/0-import `wasm32 -msimd128`), `bahira/xeno-video` (`a8b8851`, `.xv v2` `51.53/139.58 MiB/s`), `bahira/xeno-osfs` (`a3feb39`, `v0.2.0`, `XVM v6`), `bahira/xeno` (`ccc6b80`), and `bahira/.github` (`a076a82`, 20-site parity).
@@ -97,23 +98,23 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 - Lazarus GF(2) (`xvl_heal_at()` / `xib4_lazarus_heal_at_dual()`) requires known byte offsets and uniquely repairs up to 4 corrupted bytes per page; 5+ byte faults return `-2`.
 - Zero external CDN dependencies. Strict clean-room (zero `MITNC-1.0` code copied). All XENO ecosystem repos use `MIT` (`omega-inference` uses `Apache-2.0`; Linux kernel `xeno-zcomp/zram/*` uses `GPL-2.0-or-later`; zero AGPL).
 
-## XENO 21-Site Ecosystem Observatory
+## XENO 22-Site Ecosystem Observatory
 
 | Repository | Layer | Live GitHub Pages |
 | :--- | :--- | :--- |
 | **[`bahira/bahira.github.io`](https://github.com/bahira/bahira.github.io)** | Central Silicon Studio Hub (14 zero-import WASMs) | **[bahira.github.io](https://bahira.github.io/)** |
-| **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16`, `FITQ 2.0`, `ULTRA-SPEED v2` (GB10), `CSA2`, `S1–S4` | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
-| **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL v1.6.0` (`@packed`, `@warp_reduce`, `@kulisch`, `@pure/@soa/@certified`, `wasm32`) | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
+| **[`bahira/xeno`](https://github.com/bahira/xeno)** | Lossless `BF16`, `FITQ 2.0`, `ULTRA-SPEED v2` (GB10), `CSA2`, `S1–S4`, 34 Lean 4 thms, Auto-Tuner & CSPRNG | **[bahira.github.io/xeno](https://bahira.github.io/xeno/)** |
+| **[`bahira/xeno-lang`](https://github.com/bahira/xeno-lang)** | `XL v1.6.0` (`@packed`, `@warp_reduce`, `@kulisch`, `--facts`, `@no_alloc/@no_io/@prop`, `wasm32`) | **[bahira.github.io/xeno-lang](https://bahira.github.io/xeno-lang/)** |
 | **[`bahira/xeno-osfs`](https://github.com/bahira/xeno-osfs)** | Transparent VFS (`LD_PRELOAD` / Win32 IAT) & `XVM v1`–`v6` zero-alloc | **[bahira.github.io/xeno-osfs](https://bahira.github.io/xeno-osfs/)** |
 | **[`bahira/SpearVM`](https://github.com/bahira/SpearVM)** | CPU SIMD math, `SPUR-TERNLOG` W^X JIT, DFlash2 & LFlash | **[bahira.github.io/SpearVM](https://bahira.github.io/SpearVM/)** |
 | **[`bahira/xeno-browser`](https://github.com/bahira/xeno-browser)** | Auto-hybrid browser, `PDF-SHIELD`, `GSUB-SHIELD`, `XMVP` | **[bahira.github.io/xeno-browser](https://bahira.github.io/xeno-browser/)** |
 | **[`bahira/kernel-forge`](https://github.com/bahira/kernel-forge)** | Exact Bernstein minimax proofs, `KILO-PDF`, `S1` | **[bahira.github.io/kernel-forge](https://bahira.github.io/kernel-forge/)** |
 | **[`bahira/xeno-kernel`](https://github.com/bahira/xeno-kernel)** | Bare-metal UEFI x86-64 microkernel (QEMU/OVMF) | **[bahira.github.io/xeno-kernel](https://bahira.github.io/xeno-kernel/)** |
-| **[`bahira/Vaektor`](https://github.com/bahira/Vaektor)** | SE(3) `exp`/`log`/6×6 Jacobian (`MIT`) | **[bahira.github.io/Vaektor](https://bahira.github.io/Vaektor/)** |
+| **[`bahira/Vaektor`](https://github.com/bahira/Vaektor)** | SE(3) `exp`/`log`/6×6 Jacobian, `SE(3)` MITM, 35 MCP tools (`MIT`) | **[bahira.github.io/Vaektor](https://bahira.github.io/Vaektor/)** |
 | **[`bahira/omega-inference`](https://github.com/bahira/omega-inference)** | Exact integer decision certs + `S3` router (`Apache-2.0`) | **[bahira.github.io/omega-inference](https://bahira.github.io/omega-inference/)** |
 | **[`bahira/xeno-jepa`](https://github.com/bahira/xeno-jepa)** | BF16 JEPA + `S4` block-SO(3) + `S5` certified rollouts | **[bahira.github.io/xeno-jepa](https://bahira.github.io/xeno-jepa/)** |
 | **[`bahira/xeno-video`](https://github.com/bahira/xeno-video)** | `.xv v2` (`I-LZ`/`P-LZ`), `XSV1 v2`, `S6` GF(2) self-healing | **[bahira.github.io/xeno-video](https://bahira.github.io/xeno-video/)** |
-| **[`bahira/xeno-db`](https://github.com/bahira/xeno-db)** | Columnar OLAP + `S7` exact `TOP-K` + `S8 PLATO-DB` | **[bahira.github.io/xeno-db](https://bahira.github.io/xeno-db/)** |
+| **[`bahira/xeno-db`](https://github.com/bahira/xeno-db)** | Columnar OLAP + `S7` exact `TOP-K` + `S8 PLATO-DB` + `DISK_SVD` & MMR | **[bahira.github.io/xeno-db](https://bahira.github.io/xeno-db/)** |
 | **[`bahira/superspear`](https://github.com/bahira/superspear)** | Symbolic regression (`143` kernels / `79` fast slots, `40.06×` 4T, 24 WASM SIMD128) + PULSE v2 | **[bahira.github.io/superspear](https://bahira.github.io/superspear/)** |
 | **[`bahira/experiments`](https://github.com/bahira/experiments)** | Open lab, `10/10 TOP10-VAGUE2` & Paper 1 track (`TMLR`/`ICML 2027`) | **[bahira.github.io/experiments](https://bahira.github.io/experiments/)** |
 | **[`bahira/xeno-showcase`](https://github.com/bahira/xeno-showcase)** | Public showcase — every claim with raw command/stdout | **[bahira.github.io/xeno-showcase](https://bahira.github.io/xeno-showcase/)** |
@@ -122,3 +123,4 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 | **[`bahira/xeno-olap-wasm`](https://github.com/bahira/xeno-olap-wasm)** | Browser-native compressed columnar OLAP WASM | **[bahira.github.io/xeno-olap-wasm](https://bahira.github.io/xeno-olap-wasm/)** |
 | **[`bahira/xpv4-quantum-d128`](https://github.com/bahira/xpv4-quantum-d128)** | Exact Pauli-Z ground state & Gibbs (`MIT`) | **[bahira.github.io/xpv4-quantum-d128](https://bahira.github.io/xpv4-quantum-d128/)** |
 | **[`bahira/xeno-serve-bench`](https://github.com/bahira/xeno-serve-bench)** | `<256 MiB` GB10 dry-run: `XPv4` `13.40×`, EXL3 shootout, `TP=2` bridge (`MIT`) | **[bahira.github.io/xeno-serve-bench](https://bahira.github.io/xeno-serve-bench/)** |
+| **[`bahira/xeno-algebraic-jewels`](https://github.com/bahira/xeno-algebraic-jewels)** | 34 Lean 4 theorems (`0 sorry`), `Kulisch92`, `SE(3)` MITM, `DISK_SVD`, 0-mul RBF (`MIT`) | **[bahira.github.io/xeno-algebraic-jewels](https://bahira.github.io/xeno-algebraic-jewels/)** |
