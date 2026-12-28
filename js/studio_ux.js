@@ -58,6 +58,7 @@
     { name: "xeno-jepa", meta: "SO(3) World Model", url: "https://bahira.github.io/xeno-jepa/" },
     { name: "xeno-video", meta: "Lossless + GF(2) Heal", url: "https://bahira.github.io/xeno-video/" },
     { name: "xeno-db", meta: "XPv4 OLAP Pruning", url: "https://bahira.github.io/xeno-db/" },
+    { name: "xeno-algebraic-jewels", meta: "34 Lean 4 Thms · Kulisch92 · MITM · DISK_SVD", url: "https://bahira.github.io/xeno-algebraic-jewels/" },
   ];
 
   const $ = (id) => document.getElementById(id);
