@@ -47,7 +47,7 @@
     { name: "bahira.github.io", meta: "Hub Observatory · 14 WASM", url: "https://bahira.github.io/" },
     { name: "xeno-arch", meta: "XIB-v4 Breakthrough Suite", url: "https://github.com/bahira/xeno-arch" },
     { name: "xeno", meta: "BF16 XBT1 / XNT1", url: "https://bahira.github.io/xeno/" },
-    { name: "xeno-lang", meta: "XL v2.5.0 Compiler", url: "https://bahira.github.io/xeno-lang/" },
+    { name: "xeno-lang", meta: "XL v2.6.0 Compiler", url: "https://bahira.github.io/xeno-lang/" },
     { name: "xeno-osfs", meta: "Lazy VFS + NEON", url: "https://bahira.github.io/xeno-osfs/" },
     { name: "SpearVM", meta: "W^X JIT · 299.4 GG/s", url: "https://bahira.github.io/SpearVM/" },
     { name: "xeno-browser", meta: "XVM Pager + XMVP", url: "https://bahira.github.io/xeno-browser/" },
