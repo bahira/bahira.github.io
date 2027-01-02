@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="XENO Silicon Studio: 14 zero-import freestanding WebAssembly modules (196.2 KB WASM / 413.6 KB total payload) including XENO-LM-148K, xeno-lang v2.7.0 (XL SIMD128), XIB-v4 (B1–B9), XPv4-ADAPTIVE, Lazarus GF(2), Vaektor SE(3), omega-inference, and KILO-PDF.">
+  <meta name="description" content="XENO Silicon Studio: 14 zero-import freestanding WebAssembly modules (198.4 KB WASM / 415.8 KB total payload) including XENO-LM-148K, xeno-lang v2.7.0 (XL SIMD128), XIB-v4 (B1–B9), XPv4-ADAPTIVE, Lazarus GF(2), Vaektor SE(3), omega-inference, and KILO-PDF.">
   <title>XENO · Silicon Studio — 14 Zero-Import WASM Modules</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230a0c0f'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%2322c55e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -70,7 +70,7 @@
         <p class="mh-lead">
           14 standalone zero-import <code>wasm32</code> binaries compiled from <code>xeno-lang</code> v2.7.0, <code>xeno-arch</code> (<code>XIB-v4</code> B1&ndash;B9),
           <code>xeno_core.h</code>, <code>xeno_video_lazarus.h</code>, <code>xenodb_omega.h</code>, <code>Vaektor</code>, and <code>omega-inference</code> &mdash;
-          <strong>196.2 KB</strong> WASM / <strong>413.6 KB</strong> total payload (with <strong>217.3 KB</strong> <code>XBT1</code> BF16 weights &amp; <code>120 B</code> <code>payload.xn27</code>). No CDNs, no mockups.
+          <strong>198.4 KB</strong> WASM / <strong>415.8 KB</strong> total payload (with <strong>217.3 KB</strong> <code>XBT1</code> BF16 weights &amp; <code>120 B</code> <code>payload.xn27</code>). No CDNs, no mockups.
         </p>
         <div class="mh-actions">
           <a class="btn btn-accent" href="#wb-lm">Launch XENO-LM-148K</a>
@@ -359,7 +359,7 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
       <section class="wb" id="wb-se3">
         <div class="wb-head">
           <h2 class="wb-title"><span class="wb-num">05</span> Live <code>V&AElig;KTOR</code> SE(3) Lie Algebra &amp; 6&times;6 Left Jacobian</h2>
-          <span class="wb-src">wasm/vaektor.wasm (8.6 KB unmodified release binary)</span>
+          <span class="wb-src">wasm/vaektor.wasm (10.8 KB unmodified release binary)</span>
         </div>
         <div class="wb-body">
           <div class="split">
@@ -667,7 +667,7 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
               <tr><td><a href="https://github.com/bahira/xeno-browser">bahira/xeno-browser</a></td><td><a href="https://bahira.github.io/xeno-browser/">/xeno-browser/</a></td><td class="num">v8.0.0 daily-driver &middot; Chrome tabs &middot; XMVP 4.80 kbps</td><td>M6, M7, M8</td></tr>
               <tr><td><a href="https://github.com/bahira/kernel-forge">bahira/kernel-forge</a></td><td><a href="https://bahira.github.io/kernel-forge/">/kernel-forge/</a></td><td class="num">Lean 4 v4.16.0 &rarr; CUDA C++17 &middot; S1 SE(3)</td><td>M5, S1, L4</td></tr>
               <tr><td><a href="https://github.com/bahira/xeno-kernel">bahira/xeno-kernel</a></td><td><a href="https://bahira.github.io/xeno-kernel/">/xeno-kernel/</a></td><td class="num">XENO-BARE-BRAIN Ring-0 UEFI (QEMU/OVMF)</td><td>S8</td></tr>
-              <tr><td><a href="https://github.com/bahira/Vaektor">bahira/Vaektor</a></td><td><a href="https://bahira.github.io/Vaektor/">/Vaektor/</a></td><td class="num">FP64 SE(3) WASM/CUDA &middot; SE(3) MITM &middot; 35 MCP tools</td><td>S2, MITM</td></tr>
+              <tr><td><a href="https://github.com/bahira/Vaektor">bahira/Vaektor</a></td><td><a href="https://bahira.github.io/Vaektor/">/Vaektor/</a></td><td class="num">FP64 SE(3) WASM/CUDA &middot; SE(3) MITM &middot; 50 MCP tools, 14 resources, 7 prompts</td><td>S2, MITM</td></tr>
               <tr><td><a href="https://github.com/bahira/omega-inference">bahira/omega-inference</a></td><td><a href="https://bahira.github.io/omega-inference/">/omega-inference/</a></td><td class="num">OMEGA-LMHEAD CUDA &middot; 99.6% saved (55.5&times;)</td><td>S3</td></tr>
               <tr><td><a href="https://github.com/bahira/xeno-jepa">bahira/xeno-jepa</a></td><td><a href="https://bahira.github.io/xeno-jepa/">/xeno-jepa/</a></td><td class="num">100K block-SO(3) MPPI CUDA &middot; 97.7% rollout</td><td>S4, S5</td></tr>
               <tr><td><a href="https://github.com/bahira/xeno-video">bahira/xeno-video</a></td><td><a href="https://bahira.github.io/xeno-video/">/xeno-video/</a></td><td class="num">.xv + XVL1 SSE4.2 6783 MiB/s &middot; zero-alloc heal</td><td>S6</td></tr>
@@ -678,7 +678,7 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
               <tr><td><a href="https://github.com/bahira/xeno-serve-bench">bahira/xeno-serve-bench</a></td><td><a href="https://bahira.github.io/xeno-serve-bench/">/xeno-serve-bench/</a></td><td class="num">Live GB10: XPv4 13.40&times; &middot; EXL3 shootout &middot; TP=2 bridge</td><td>SERVE</td></tr>
               <tr><td><a href="https://github.com/bahira/xeno-algebraic-jewels">bahira/xeno-algebraic-jewels</a></td><td><a href="https://bahira.github.io/xeno-algebraic-jewels/">/xeno-algebraic-jewels/</a></td><td class="num">34 Lean 4 theorems (0 sorry) &middot; Kulisch92 &middot; SE(3) MITM &middot; DISK_SVD &middot; 0-mul RBF</td><td>JEWELS</td></tr>
               <tr><td><a href="https://github.com/bahira/xeno-harness">bahira/xeno-harness</a></td><td><a href="https://github.com/bahira/xeno-harness">repo (CPU plane)</a></td><td class="num">v0.2.0 &middot; 93 repos &middot; 59 gates &middot; SHA-256 receipts</td><td>HARNESS</td></tr>
-              <tr><td><a href="https://github.com/bahira/bahira.github.io">bahira/bahira.github.io</a></td><td><a href="https://bahira.github.io/">/ (this lab)</a></td><td class="num">14 live WASM &middot; 413.6 KB &middot; 10 workbenches</td><td>S10, W4</td></tr>
+              <tr><td><a href="https://github.com/bahira/bahira.github.io">bahira/bahira.github.io</a></td><td><a href="https://bahira.github.io/">/ (this lab)</a></td><td class="num">14 live WASM &middot; 415.8 KB &middot; 10 workbenches</td><td>S10, W4</td></tr>
             </tbody>
           </table>
         </div>
@@ -706,7 +706,7 @@ xl_ternlog_sweep(out,a,b,c, 0x96);  ; live WASM</pre>
         <h3>Honest Limits</h3>
         <ul>
           <li><strong>TinyLM scope:</strong> <code>xl_tinylm.wasm</code> is a real 147,904-param Byte-BPE RoPE <code>O(1)-KV</code> Transformer (loss <code>0.0010</code>, BF16 parity <code>9.5e-6</code>, <code>2,525&ndash;3,012 tok/s</code> in Node WASM) compiled by <code>xlc.py -msimd128</code> and trained with exact sinks+ring mask on 6 multi-line ecosystem documents (2,650 chars / 1,757 tokens) &mdash; built to demonstrate end-to-end XL &rarr; XBT1 &rarr; XVM &rarr; WASM + SOMA + Lazarus + LoRA-8, not a general-purpose LLM.</li>
-          <li><strong>XIB-v4 WB 10 scope:</strong> All 14 binaries execute live in <code>wasm32</code> with zero imports (<code>196.2 KB</code> WASM / <code>413.6 KB</code> total payload with <code>tinylm_bf16.xeno</code> + <code>payload.xn27</code>); WB 10 exercises B1, B2, B4, B5, B6, B7, B8, and B9 directly in browser WASM, while native AVX-512F / OpenMP / Lean 4 CI proofs live in <code>bahira/xeno-arch</code>.</li>
+          <li><strong>XIB-v4 WB 10 scope:</strong> All 14 binaries execute live in <code>wasm32</code> with zero imports (<code>198.4 KB</code> WASM / <code>415.8 KB</code> total payload with <code>tinylm_bf16.xeno</code> + <code>payload.xn27</code>); WB 10 exercises B1, B2, B4, B5, B6, B7, B8, and B9 directly in browser WASM, while native AVX-512F / OpenMP / Lean 4 CI proofs live in <code>bahira/xeno-arch</code>.</li>
           <li><strong>WASM vs native SIMD:</strong> In-browser modules use <code>wasm32 -msimd128</code> (no AVX-512/CUDA); native throughput figures (e.g. <code>4.7 GB/s asm v7</code>, <code>299.38 GG/s SPUR-TERNLOG</code>, <code>10.04 GB/s SSE4.2 CRC32C</code>) come from x86-64 / CI logs linked in each repo.</li>
           <li><strong>Lazarus GF(2) bound:</strong> <code>xvl_heal_at()</code> / <code>xib4_lazarus_heal_at_dual()</code> need known byte offsets and uniquely repair up to 4 corrupted bytes per page; 5+ byte faults return <code>-2</code>.</li>
           <li><strong>Uniform dense control:</strong> On unstructured uniform data, <code>XPv4</code> / <code>XENO-DB</code> / B2 Tropical branch-and-bound prune ~0% and fall back cleanly to exact scan.</li>

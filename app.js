@@ -1420,7 +1420,7 @@
   }
 
   // =========================================================================
-  // WORKBENCH 05: VÆKTOR SE(3) Lie Algebra (unmodified vaektor.wasm 8.6 KB)
+  // WORKBENCH 05: VÆKTOR SE(3) Lie Algebra (unmodified vaektor.wasm 10.8 KB / 11,054 B)
   // =========================================================================
   function initVaektor(vkW) {
     const base = 0x100000;

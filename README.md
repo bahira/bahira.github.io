@@ -2,7 +2,7 @@
 
 # `bahira.github.io` — XENO Silicon Studio
 
-**Fourteen Zero-Import Freestanding `wasm32 -msimd128` Modules (`196.2 KB` WASM / `413.6 KB` Payload) Running Live in the Browser**
+**Fourteen Zero-Import Freestanding `wasm32 -msimd128` Modules (`198.4 KB` WASM / `415.8 KB` Payload) Running Live in the Browser**
 
 [![Shift-Left](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml/badge.svg)](https://github.com/bahira/bahira.github.io/actions/workflows/shift-left.yml)
 [![Live Lab](https://img.shields.io/badge/GitHub%20Pages-Live%20Studio-22c55e?logo=github)](https://bahira.github.io/)
@@ -25,7 +25,7 @@ Central interactive hub for the **XENO 22-Site Ecosystem Observatory**. Every mo
 flowchart LR
     SRC["Single-Source Kernels<br/>xeno-lang (XL v1.6.0) · xeno-arch · Vaektor<br/>xeno-video · xeno-db · omega-inference"]
     CC["clang wasm32 -msimd128<br/>(build_wasm.sh · freestanding)"]
-    WASM["14 Zero-Import .wasm<br/>200,930 B (196.2 KB) · 279 exports"]
+    WASM["14 Zero-Import .wasm<br/>203,186 B (198.4 KB) · 278 exports"]
     DATA["Compressed Assets<br/>tinylm_bf16.xeno (217.3 KB)<br/>payload.xn27 (120 B)"]
     UI["Silicon Studio Shell<br/>Focus/Scroll · ⌘K Palette · 1-Click Self-Test"]
     SRC --> CC --> WASM --> UI
@@ -37,7 +37,7 @@ flowchart LR
 - **Focus / Scroll modes** — Default **Focus** mode lands directly in the active workbench with a sticky left instrument rail (`.rail`, mobile slide-over drawer below `1120px`); **Scroll** shows all 10 workbenches + Ecosystem Ledger vertically. Persisted in `localStorage`.
 - **Command Palette (`⌘K` / `Ctrl+K` / `/`)** — Instant searchable jumps to WB `01`–`10` + Ledger, 8 live WASM actions, and all `bahira` repositories/sites (`1`–`9` → WB `01`–`09`, `0` → WB `10`, `m` → Focus/Scroll, `t` → Obsidian/Blueprint theme).
 - **1-Click Self-Test** — Sequentially executes checks across all 10 live workbenches and populates per-workbench latency badges in the left rail.
-- **Zero-import verification** — All 14 binaries in `wasm/` have `WebAssembly.Module.imports(mod).length === 0` (`200,930 B` / `196.2 KB` total WASM; `423,566 B` / `413.6 KB` total payload including `tinylm_bf16.xeno` `222,516 B` and `payload.xn27` `120 B`, or `429.0 KB` including `tinylm_vocab.json` `15.3 KB`).
+- **Zero-import verification** — All 14 binaries in `wasm/` have `WebAssembly.Module.imports(mod).length === 0` (`203,186 B` / `198.4 KB` total WASM; `425,822 B` / `415.8 KB` total payload including `tinylm_bf16.xeno` `222,516 B` and `payload.xn27` `120 B`, or `431.2 KB` including `tinylm_vocab.json` `15.3 KB`).
 
 ## Live Browser Workbenches (10 Workbenches · 14 Zero-Import WASMs)
 
@@ -47,7 +47,7 @@ flowchart LR
 | **02** | `xl_kernels.wasm` | `src_wasm/xl_kernels_obs.xl` → `xlc.py` → `clang wasm32` | `2.0 KB` | `0` | Interactive `ternlog_u32` (`256/256 imm8` bit-exact) + live keystroke `xl_html_shield_scan_mask` |
 | **03** | `xpv4_olap.wasm` + `omega_proof.wasm` | `xenodb_omega.h` (`ABI 0x00040101u`) + unmodified `omega-inference/demo/proof.wasm` | `5.2 KB` + `640 B` | `0` | Live 2D super-page pruning race (`99.2%` pruned, `0 drift`) + exact 64-bit integer `cdf_cert` |
 | **04** | `xeno_xvm.wasm` | `xeno_core.h` + `xeno_video_lazarus.h` + `XBT1` 19-tile pager | `22.6 KB` | `0` | Real `xeno-kernel/payload.xn27` (`120 B → 1,780 B` bit-exact) + interactive 4-byte GF(2) CRC32C self-healer (`PSNR = ∞`) |
-| **05** | `vaektor.wasm` | Unmodified `Vaektor/release/vaektor.wasm` | `8.6 KB` | `0` | Interactive 3D SE(3) rigid frame, `exp`/`log` (`rt 2.2e-16`), 6×6 Jacobian (`‖J·J⁻¹ − I‖ = 2.2e-16`) & 16,384-pose batch bench |
+| **05** | `vaektor.wasm` | Unmodified `Vaektor/release/vaektor.wasm` | `10.8 KB` | `0` | Interactive 3D SE(3) rigid frame, `exp`/`log` (`rt 2.2e-16`), 6×6 Jacobian (`‖J·J⁻¹ − I‖ = 2.2e-16`) & 16,384-pose batch bench |
 | **06** | `KILO-PDF` JS/Canvas VM | ISO 32000-1 `/ShadingType 1` + `/FunctionType 4` | built-in | — | 256×256 live PostScript calculator shader + downloadable valid `.pdf` (`0 /JS`, `0 /Image`) |
 | **07** | `xl_v15_bench.wasm` | `xeno-arch/native/xl_v15_bench.xl` → `xlc.py` v1.6.0 | `4.9 KB` | `0` | Single-source XL v1.6 kernels: `ternlog_circuit`, `@spear_fast` `gelu_spear`, `sgemm_128x128`, `photon_dual_bounds`, `so3_batch` |
 | **08** | `xeno_soma_quant.wasm` | `xeno-arch/native/xeno_soma_quant.c` (Apache-2.0) | `21.9 KB` | `0` | `TCQ8` (`2.297 bpp` Had128+Viterbi), `T-MAC` (`0` FP muls), 50% sparse `SwiGLU`, and live keystroke zero-FLOP `SuffixSpec` |
@@ -63,7 +63,7 @@ flowchart LR
 | `xl_v15_bench.wasm` | `5,055` | `4.9 KB` | `0` | `6` |
 | `xpv4_olap.wasm` | `5,302` | `5.2 KB` | `0` | `22` |
 | `xib4_xl_simd128.wasm` | `5,764` | `5.6 KB` | `0` | `16` |
-| `vaektor.wasm` | `8,798` | `8.6 KB` | `0` | `22` |
+| `vaektor.wasm` | `11,054` | `10.8 KB` | `0` | `21` |
 | `xeno_soma_mem.wasm` | `12,015` | `11.7 KB` | `0` | `8` |
 | `xib4_attn_spec.wasm` | `16,108` | `15.7 KB` | `0` | `27` |
 | `xib4_fused_quant.wasm` | `18,366` | `17.9 KB` | `0` | `34` |
@@ -72,7 +72,7 @@ flowchart LR
 | `xeno_xvm.wasm` | `23,160` | `22.6 KB` | `0` | `37` |
 | `xib4_lazarus_proof.wasm` | `26,251` | `25.6 KB` | `0` | `29` |
 | `xl_tinylm.wasm` | `32,088` | `31.3 KB` | `0` | `20` |
-| **Total (14 `.wasm`)** | **`200,930`** | **`196.2 KB`** | **`0`** | **`279`** |
+| **Total (14 `.wasm`)** | **`203,186`** | **`198.4 KB`** | **`0`** | **`278`** |
 
 Data assets: `tinylm_bf16.xeno` (`222,516 B` / `217.3 KB`), `payload.xn27` (`120 B`), `tinylm_vocab.json` (`15,688 B` / `15.3 KB`).
 
@@ -113,7 +113,7 @@ bash build_wasm.sh    # requires clang 18+, lld (wasm-ld), and sibling xeno-lang
 | **[`bahira/xeno-browser`](https://github.com/bahira/xeno-browser)** | `v8.0.0` auto-hybrid browser, `PDF-SHIELD`, `GSUB-SHIELD`, `XMVP` | **[bahira.github.io/xeno-browser](https://bahira.github.io/xeno-browser/)** |
 | **[`bahira/kernel-forge`](https://github.com/bahira/kernel-forge)** | Exact Bernstein minimax proofs, `KILO-PDF`, `S1` | **[bahira.github.io/kernel-forge](https://bahira.github.io/kernel-forge/)** |
 | **[`bahira/xeno-kernel`](https://github.com/bahira/xeno-kernel)** | Bare-metal UEFI x86-64 microkernel (QEMU/OVMF) | **[bahira.github.io/xeno-kernel](https://bahira.github.io/xeno-kernel/)** |
-| **[`bahira/Vaektor`](https://github.com/bahira/Vaektor)** | SE(3) `exp`/`log`/6×6 Jacobian, `SE(3)` MITM, 35 MCP tools (`MIT`) | **[bahira.github.io/Vaektor](https://bahira.github.io/Vaektor/)** |
+| **[`bahira/Vaektor`](https://github.com/bahira/Vaektor)** | SE(3) `exp`/`log`/6×6 Jacobian, `SE(3)` MITM, 50 MCP tools, 14 resources, 7 prompts (`MIT`) | **[bahira.github.io/Vaektor](https://bahira.github.io/Vaektor/)** |
 | **[`bahira/omega-inference`](https://github.com/bahira/omega-inference)** | Exact integer decision certs + `S3` router (`Apache-2.0`) | **[bahira.github.io/omega-inference](https://bahira.github.io/omega-inference/)** |
 | **[`bahira/xeno-jepa`](https://github.com/bahira/xeno-jepa)** | BF16 JEPA + `S4` block-SO(3) + `S5` certified rollouts | **[bahira.github.io/xeno-jepa](https://bahira.github.io/xeno-jepa/)** |
 | **[`bahira/xeno-video`](https://github.com/bahira/xeno-video)** | `.xv v2` (`I-LZ`/`P-LZ`), `XSV1 v2`, `S6` GF(2) self-healing | **[bahira.github.io/xeno-video](https://bahira.github.io/xeno-video/)** |
